@@ -21,18 +21,17 @@ import com.jackops.rotavital.indicadores.negocio.aplicacao.dto.EstoquePorTipoRes
 import com.jackops.rotavital.indicadores.negocio.aplicacao.dto.FiltroIndicadores;
 import com.jackops.rotavital.indicadores.negocio.aplicacao.dto.IndicadoresResponse;
 import com.jackops.rotavital.indicadores.negocio.aplicacao.dto.SituacaoComponenteResponse;
-import com.jackops.rotavital.estoque.dados.Bolsa;
-import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
-import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
+import com.jackops.rotavital.atendimento.negocio.aplicacao.ConsultaRequisicoes;
+import com.jackops.rotavital.atendimento.negocio.aplicacao.dto.RequisicaoResumo;
 import com.jackops.rotavital.compartilhado.dominio.TipoComponente;
 import com.jackops.rotavital.compartilhado.dominio.TipoSanguineo;
-import com.jackops.rotavital.estoque.dados.BolsaRepository;
-import com.jackops.rotavital.atendimento.dados.SolicitacaoSangueRepository;
+import com.jackops.rotavital.estoque.negocio.aplicacao.ConsultaEstoque;
+import com.jackops.rotavital.estoque.negocio.aplicacao.dto.BolsaResumo;
 
 /**
  * História 7 - Painel de indicadores da rede de sangue. Os números são recalculados
- * a cada consulta a partir das bolsas e solicitações gravadas.
+ * a cada consulta a partir do que Estoque e Atendimento publicam nas consultas de
+ * leitura deles; o contexto Indicadores não lê tabela de outro contexto.
  */
 @Service
 public class IndicadoresService {
@@ -42,19 +41,19 @@ public class IndicadoresService {
     private static final String DESCRICAO_ESTOQUE = "Quantidade de bolsas com status DISPONIVEL e validade igual ou posterior à data de referência, agrupadas por componente e tipo sanguíneo.";
     private static final String DESCRICAO_DEMANDA = "Soma das quantidades solicitadas em pedidos PENDENTE ou EM_ATENDIMENTO, agrupadas por hospital, componente e tipo sanguíneo. Pedidos ATENDIDA e CANCELADA não entram na soma.";
 
-    private final BolsaRepository bolsaRepository;
-    private final SolicitacaoSangueRepository solicitacaoRepository;
+    private final ConsultaEstoque consultaEstoque;
+    private final ConsultaRequisicoes consultaRequisicoes;
     private final int periodoPadraoDias;
     private final int nivelCritico;
     private final int horizonteDias;
 
-    public IndicadoresService(BolsaRepository bolsaRepository,
-            SolicitacaoSangueRepository solicitacaoRepository,
+    public IndicadoresService(ConsultaEstoque consultaEstoque,
+            ConsultaRequisicoes consultaRequisicoes,
             @Value("${rotavital.indicadores.periodo-padrao-dias:30}") int periodoPadraoDias,
             @Value("${rotavital.indicadores.nivel-critico:5}") int nivelCritico,
             @Value("${rotavital.indicadores.horizonte-dias:7}") int horizonteDias) {
-        this.bolsaRepository = bolsaRepository;
-        this.solicitacaoRepository = solicitacaoRepository;
+        this.consultaEstoque = consultaEstoque;
+        this.consultaRequisicoes = consultaRequisicoes;
         this.periodoPadraoDias = periodoPadraoDias;
         this.nivelCritico = nivelCritico;
         this.horizonteDias = horizonteDias;
@@ -79,12 +78,12 @@ public class IndicadoresService {
                 filtro.tipoComponente() == null || filtro.tipoComponente() == componente;
         String hospital = filtro.hospital() == null || filtro.hospital().isBlank() ? null : filtro.hospital().trim();
 
-        List<Bolsa> bolsas = bolsaRepository.findAll().stream()
-                .filter(bolsa -> componenteFiltrado.test(bolsa.getTipoComponente()))
+        List<BolsaResumo> bolsas = consultaEstoque.listarBolsas().stream()
+                .filter(bolsa -> componenteFiltrado.test(bolsa.tipoComponente()))
                 .toList();
-        List<SolicitacaoSangue> solicitacoes = solicitacaoRepository.findAll().stream()
-                .filter(solicitacao -> componenteFiltrado.test(solicitacao.getTipoComponente()))
-                .filter(solicitacao -> hospital == null || hospital.equalsIgnoreCase(solicitacao.getNomeHospital()))
+        List<RequisicaoResumo> solicitacoes = consultaRequisicoes.listarTodas().stream()
+                .filter(solicitacao -> componenteFiltrado.test(solicitacao.tipoComponente()))
+                .filter(solicitacao -> hospital == null || hospital.equalsIgnoreCase(solicitacao.hospital()))
                 .toList();
 
         if (!houveMovimentacao(bolsas, solicitacoes, inicio, fim)) {
@@ -92,7 +91,7 @@ public class IndicadoresService {
                     DESCRICAO_ESTOQUE, DESCRICAO_DEMANDA, List.of(), List.of(), null, null, horizonteDias, List.of());
         }
 
-        List<SolicitacaoSangue> emAberto = solicitacoes.stream().filter(this::estaEmAberto).toList();
+        List<RequisicaoResumo> emAberto = solicitacoes.stream().filter(this::estaEmAberto).toList();
         List<TipoComponente> componentes = Arrays.stream(TipoComponente.values())
                 .filter(componenteFiltrado)
                 .toList();
@@ -119,20 +118,20 @@ public class IndicadoresService {
      * Houve movimentação quando alguma bolsa foi coletada ou venceu no período, ou
      * algum pedido foi registrado ou atendido nele.
      */
-    private boolean houveMovimentacao(List<Bolsa> bolsas, List<SolicitacaoSangue> solicitacoes,
+    private boolean houveMovimentacao(List<BolsaResumo> bolsas, List<RequisicaoResumo> solicitacoes,
             LocalDate inicio, LocalDate fim) {
         boolean bolsasNoPeriodo = bolsas.stream().anyMatch(bolsa ->
-                dentro(bolsa.getDataColeta(), inicio, fim) || dentro(bolsa.getDataValidade(), inicio, fim));
+                dentro(bolsa.dataColeta(), inicio, fim) || dentro(bolsa.dataValidade(), inicio, fim));
         boolean pedidosNoPeriodo = solicitacoes.stream().anyMatch(solicitacao ->
-                dentro(solicitacao.getCriadaEm(), inicio, fim) || dentro(solicitacao.getAtendidaEm(), inicio, fim));
+                dentro(solicitacao.criadaEm(), inicio, fim) || dentro(solicitacao.atendidaEm(), inicio, fim));
         return bolsasNoPeriodo || pedidosNoPeriodo;
     }
 
-    private List<EstoquePorTipoResponse> calcularEstoque(List<Bolsa> bolsas, LocalDate hoje) {
+    private List<EstoquePorTipoResponse> calcularEstoque(List<BolsaResumo> bolsas, LocalDate hoje) {
         var estoqueAgrupado = bolsas.stream()
                 .filter(bolsa -> estaDisponivel(bolsa, hoje))
                 .collect(Collectors.groupingBy(
-                        bolsa -> new ChaveEstoque(bolsa.getTipoComponente(), bolsa.getTipoSanguineo()),
+                        bolsa -> new ChaveEstoque(bolsa.tipoComponente(), bolsa.tipoSanguineo()),
                         Collectors.counting()));
 
         return estoqueAgrupado.entrySet().stream()
@@ -146,14 +145,14 @@ public class IndicadoresService {
                 .toList();
     }
 
-    private List<DemandaPorHospitalResponse> calcularDemanda(List<SolicitacaoSangue> emAberto) {
+    private List<DemandaPorHospitalResponse> calcularDemanda(List<RequisicaoResumo> emAberto) {
         var demandaAgrupada = emAberto.stream()
                 .collect(Collectors.groupingBy(
                         solicitacao -> new ChaveDemanda(
-                                solicitacao.getNomeHospital(),
-                                solicitacao.getTipoComponente(),
-                                solicitacao.getTipoSanguineo()),
-                        Collectors.summingLong(solicitacao -> solicitacao.getQuantidade().longValue())));
+                                solicitacao.hospital(),
+                                solicitacao.tipoComponente(),
+                                solicitacao.tipoSanguineo()),
+                        Collectors.summingLong(solicitacao -> (long) solicitacao.quantidade())));
 
         return demandaAgrupada.entrySet().stream()
                 .map(item -> new DemandaPorHospitalResponse(
@@ -172,16 +171,16 @@ public class IndicadoresService {
      * Das bolsas cuja validade terminou no período (até ontem), a fração que foi
      * descartada em vez de usada. Nulo quando nenhuma bolsa venceu no período.
      */
-    private Double calcularTaxaDescarte(List<Bolsa> bolsas, LocalDate inicio, LocalDate fim, LocalDate hoje) {
+    private Double calcularTaxaDescarte(List<BolsaResumo> bolsas, LocalDate inicio, LocalDate fim, LocalDate hoje) {
         LocalDate ultimoDiaVencido = fim.isBefore(hoje) ? fim : hoje.minusDays(1);
-        List<Bolsa> vencidasNoPeriodo = bolsas.stream()
-                .filter(bolsa -> dentro(bolsa.getDataValidade(), inicio, ultimoDiaVencido))
+        List<BolsaResumo> vencidasNoPeriodo = bolsas.stream()
+                .filter(bolsa -> dentro(bolsa.dataValidade(), inicio, ultimoDiaVencido))
                 .toList();
         if (vencidasNoPeriodo.isEmpty()) {
             return null;
         }
         long descartadas = vencidasNoPeriodo.stream()
-                .filter(bolsa -> bolsa.getStatus() == StatusBolsa.DESCARTADA)
+                .filter(BolsaResumo::descartada)
                 .count();
         return arredondar((double) descartadas / vencidasNoPeriodo.size(), 4);
     }
@@ -190,30 +189,30 @@ public class IndicadoresService {
      * Média, em horas, entre o registro e o atendimento completo dos pedidos atendidos
      * no período. Nulo quando nenhum pedido foi atendido nele.
      */
-    private Double calcularTempoMedioAtendimento(List<SolicitacaoSangue> solicitacoes, LocalDate inicio, LocalDate fim) {
+    private Double calcularTempoMedioAtendimento(List<RequisicaoResumo> solicitacoes, LocalDate inicio, LocalDate fim) {
         var minutos = solicitacoes.stream()
-                .filter(solicitacao -> solicitacao.getStatus() == StatusRequisicao.ATENDIDA)
-                .filter(solicitacao -> solicitacao.getCriadaEm() != null)
-                .filter(solicitacao -> dentro(solicitacao.getAtendidaEm(), inicio, fim))
-                .mapToLong(solicitacao -> Duration.between(solicitacao.getCriadaEm(), solicitacao.getAtendidaEm()).toMinutes())
+                .filter(RequisicaoResumo::atendida)
+                .filter(solicitacao -> solicitacao.criadaEm() != null)
+                .filter(solicitacao -> dentro(solicitacao.atendidaEm(), inicio, fim))
+                .mapToLong(solicitacao -> Duration.between(solicitacao.criadaEm(), solicitacao.atendidaEm()).toMinutes())
                 .average();
         return minutos.isPresent() ? arredondar(minutos.getAsDouble() / 60.0, 1) : null;
     }
 
-    private SituacaoComponenteResponse calcularSituacao(TipoComponente componente, List<Bolsa> bolsas,
-            List<SolicitacaoSangue> solicitacoes, List<SolicitacaoSangue> emAberto,
+    private SituacaoComponenteResponse calcularSituacao(TipoComponente componente, List<BolsaResumo> bolsas,
+            List<RequisicaoResumo> solicitacoes, List<RequisicaoResumo> emAberto,
             LocalDate inicio, LocalDate fim, LocalDate hoje) {
         long disponiveis = bolsas.stream()
-                .filter(bolsa -> bolsa.getTipoComponente() == componente && estaDisponivel(bolsa, hoje))
+                .filter(bolsa -> bolsa.tipoComponente() == componente && estaDisponivel(bolsa, hoje))
                 .count();
         long demandaAberta = emAberto.stream()
-                .filter(solicitacao -> solicitacao.getTipoComponente() == componente)
-                .mapToLong(solicitacao -> solicitacao.getQuantidade() - bolsaRepository.countBySolicitacaoId(solicitacao.getId()))
+                .filter(solicitacao -> solicitacao.tipoComponente() == componente)
+                .mapToLong(solicitacao -> solicitacao.quantidade() - solicitacao.bolsasAlocadas())
                 .sum();
         long pedidasNoPeriodo = solicitacoes.stream()
-                .filter(solicitacao -> solicitacao.getTipoComponente() == componente)
-                .filter(solicitacao -> dentro(solicitacao.getCriadaEm(), inicio, fim))
-                .mapToLong(SolicitacaoSangue::getQuantidade)
+                .filter(solicitacao -> solicitacao.tipoComponente() == componente)
+                .filter(solicitacao -> dentro(solicitacao.criadaEm(), inicio, fim))
+                .mapToLong(RequisicaoResumo::quantidade)
                 .sum();
 
         double demandaDiaria = (double) pedidasNoPeriodo / (ChronoUnit.DAYS.between(inicio, fim) + 1);
@@ -245,13 +244,12 @@ public class IndicadoresService {
         return arredondar(Math.max(0.0, 1.0 - acumulada), 4);
     }
 
-    private boolean estaDisponivel(Bolsa bolsa, LocalDate hoje) {
-        return bolsa.getStatus() == StatusBolsa.DISPONIVEL && !bolsa.getDataValidade().isBefore(hoje);
+    private boolean estaDisponivel(BolsaResumo bolsa, LocalDate hoje) {
+        return bolsa.disponivel() && !bolsa.dataValidade().isBefore(hoje);
     }
 
-    private boolean estaEmAberto(SolicitacaoSangue solicitacao) {
-        return solicitacao.getStatus() == StatusRequisicao.PENDENTE
-                || solicitacao.getStatus() == StatusRequisicao.EM_ATENDIMENTO;
+    private boolean estaEmAberto(RequisicaoResumo solicitacao) {
+        return solicitacao.emAberto();
     }
 
     private static boolean dentro(LocalDate data, LocalDate inicio, LocalDate fim) {

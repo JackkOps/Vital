@@ -1,7 +1,5 @@
 package com.jackops.rotavital.cadeiafria.dados;
 
-import com.jackops.rotavital.logistica.dados.Rota;
-
 import java.time.LocalDateTime;
 
 import com.jackops.rotavital.cadeiafria.negocio.dominio.CondicaoRemessa;
@@ -15,8 +13,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
@@ -30,10 +26,12 @@ public class Remessa {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Rota confirmada que a remessa segue (opcional). */
-    @ManyToOne
-    @JoinColumn(name = "rota_id")
-    private Rota rota;
+    /**
+     * Id da rota confirmada que a remessa segue (opcional). A rota é do contexto
+     * Logística: a Cadeia Fria guarda só o id.
+     */
+    @Column(name = "rota_id")
+    private Long rotaId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -65,8 +63,8 @@ public class Remessa {
     public Remessa() {
     }
 
-    public Remessa(Rota rota, TipoComponente tipoComponente, String sensorId, LocalDateTime iniciadaEm) {
-        this.rota = rota;
+    public Remessa(Long rotaId, TipoComponente tipoComponente, String sensorId, LocalDateTime iniciadaEm) {
+        this.rotaId = rotaId;
         this.tipoComponente = tipoComponente;
         this.sensorId = sensorId;
         this.iniciadaEm = iniciadaEm;
@@ -76,8 +74,8 @@ public class Remessa {
         return id;
     }
 
-    public Rota getRota() {
-        return rota;
+    public Long getRotaId() {
+        return rotaId;
     }
 
     public TipoComponente getTipoComponente() {

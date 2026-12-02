@@ -28,13 +28,12 @@ import com.jackops.rotavital.compartilhado.dominio.RecursoNaoEncontradoException
 import com.jackops.rotavital.compartilhado.dominio.RegraDeNegocioException;
 import com.jackops.rotavital.logistica.dados.LocalRede;
 import com.jackops.rotavital.logistica.dados.Rota;
-import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
+import com.jackops.rotavital.atendimento.negocio.aplicacao.ConsultaRequisicoes;
+import com.jackops.rotavital.atendimento.negocio.aplicacao.dto.RequisicaoResumo;
 import com.jackops.rotavital.logistica.dados.Trecho;
 import com.jackops.rotavital.logistica.negocio.dominio.StatusRota;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 import com.jackops.rotavital.logistica.dados.LocalRedeRepository;
 import com.jackops.rotavital.logistica.dados.RotaRepository;
-import com.jackops.rotavital.atendimento.dados.SolicitacaoSangueRepository;
 import com.jackops.rotavital.logistica.dados.TrechoRepository;
 
 import io.micrometer.core.annotation.Timed;
@@ -52,20 +51,20 @@ public class RotaService {
     private final LocalRedeRepository localRepository;
     private final TrechoRepository trechoRepository;
     private final RotaRepository rotaRepository;
-    private final SolicitacaoSangueRepository solicitacaoRepository;
+    private final ConsultaRequisicoes consultaRequisicoes;
     private final PilhaHistorico pilhaHistorico;
     private final int janelaPadraoMinutos;
     private final int maximoDestinos;
 
     public RotaService(LocalRedeRepository localRepository, TrechoRepository trechoRepository,
-            RotaRepository rotaRepository, SolicitacaoSangueRepository solicitacaoRepository,
+            RotaRepository rotaRepository, ConsultaRequisicoes consultaRequisicoes,
             PilhaHistorico pilhaHistorico,
             @Value("${rotavital.rotas.janela-padrao-minutos:120}") int janelaPadraoMinutos,
             @Value("${rotavital.rotas.maximo-destinos:8}") int maximoDestinos) {
         this.localRepository = localRepository;
         this.trechoRepository = trechoRepository;
         this.rotaRepository = rotaRepository;
-        this.solicitacaoRepository = solicitacaoRepository;
+        this.consultaRequisicoes = consultaRequisicoes;
         this.pilhaHistorico = pilhaHistorico;
         this.janelaPadraoMinutos = janelaPadraoMinutos;
         this.maximoDestinos = maximoDestinos;
@@ -185,14 +184,14 @@ public class RotaService {
         }
         if (request.solicitacaoIds() != null) {
             for (Long id : request.solicitacaoIds()) {
-                SolicitacaoSangue solicitacao = solicitacaoRepository.findById(id)
+                RequisicaoResumo solicitacao = consultaRequisicoes.buscar(id)
                         .orElseThrow(() -> new RecursoNaoEncontradoException("Solicitação não encontrada: " + id));
-                if (solicitacao.getStatus() == StatusRequisicao.CANCELADA) {
+                if (solicitacao.cancelada()) {
                     throw new RegraDeNegocioException("Solicitação " + id + " está cancelada");
                 }
-                LocalRede local = localRepository.findByNomeIgnoreCase(solicitacao.getNomeHospital().trim())
+                LocalRede local = localRepository.findByNomeIgnoreCase(solicitacao.hospital().trim())
                         .orElseThrow(() -> new RegraDeNegocioException(
-                                solicitacao.getNomeHospital() + " não está cadastrado na rede de distribuição"));
+                                solicitacao.hospital() + " não está cadastrado na rede de distribuição"));
                 if (!local.getId().equals(origem.getId()) && ids.add(local.getId())) {
                     destinos.add(local);
                 }

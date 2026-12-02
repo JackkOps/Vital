@@ -144,6 +144,6 @@ public class BolsaService {
         return new BolsaResponse(bolsa.getId(), bolsa.getIdentificador(), bolsa.getTipoSanguineo(),
                 bolsa.getTipoComponente(), bolsa.getDataColeta(), bolsa.getDataValidade(),
                 bolsa.getVolume(), bolsa.getStatus(),
-                bolsa.getSolicitacao() == null ? null : bolsa.getSolicitacao().getId());
+                bolsa.getSolicitacaoId());
     }
 }

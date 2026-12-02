@@ -345,7 +345,7 @@ public class RotaVitalSteps {
     public void bolsaDevolvida(String status) {
         var devolvida = bolsas.findAll().getFirst();
         assertEquals(status, devolvida.getStatus().name());
-        assertNull(devolvida.getSolicitacao());
+        assertNull(devolvida.getSolicitacaoId());
     }
 
     /* ---------- História 7: painel de indicadores ---------- */

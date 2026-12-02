@@ -169,7 +169,7 @@ class AlocacaoBolsaServiceTest {
         alocacaoBolsaService.alocarBolsaCompativel(solicitacao.getId());
 
         assertEquals(solicitacao.getId(),
-                bolsaRepository.findById(bolsa.getId()).orElseThrow().getSolicitacao().getId());
+                bolsaRepository.findById(bolsa.getId()).orElseThrow().getSolicitacaoId());
         List<BolsaResponse> alocadas = alocacaoBolsaService.listarBolsasAlocadas(solicitacao.getId());
         assertEquals(1, alocadas.size());
         assertEquals(bolsa.getId(), alocadas.get(0).id());

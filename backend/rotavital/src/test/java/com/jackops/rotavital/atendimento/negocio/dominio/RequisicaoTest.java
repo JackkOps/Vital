@@ -126,6 +126,18 @@ class RequisicaoTest {
     }
 
     @Test
+    void avisaQueNaoPodeReceberAntesDeProcurarBolsa() { // I2 e I5
+        Requisicao completa = requisicao(1);
+        completa.alocar(bolsa(1L, TipoSanguineo.O_NEGATIVO, 5), VALIDADE_MINIMA, AGORA);
+        Requisicao cancelada = requisicao(1);
+        cancelada.cancelar();
+
+        assertThrows(RegraDeNegocioException.class, completa::verificarSePodeReceberBolsa);
+        assertThrows(RegraDeNegocioException.class, cancelada::verificarSePodeReceberBolsa);
+        requisicao(1).verificarSePodeReceberBolsa();
+    }
+
+    @Test
     void mesmaBolsaNaoEntraDuasVezes() { // I6
         Requisicao requisicao = requisicao(3);
         BolsaCandidata bolsa = bolsa(1L, TipoSanguineo.O_NEGATIVO, 5);

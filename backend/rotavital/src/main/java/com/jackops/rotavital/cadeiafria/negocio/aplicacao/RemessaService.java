@@ -24,16 +24,14 @@ import com.jackops.rotavital.compartilhado.dominio.RegraDeNegocioException;
 import com.jackops.rotavital.cadeiafria.dados.AlertaRemessa;
 import com.jackops.rotavital.cadeiafria.dados.LeituraTemperatura;
 import com.jackops.rotavital.cadeiafria.dados.Remessa;
-import com.jackops.rotavital.logistica.dados.Rota;
 import com.jackops.rotavital.cadeiafria.negocio.dominio.CondicaoRemessa;
 import com.jackops.rotavital.cadeiafria.negocio.dominio.StatusRemessa;
-import com.jackops.rotavital.logistica.negocio.dominio.StatusRota;
 import com.jackops.rotavital.cadeiafria.negocio.dominio.TipoAlertaRemessa;
 import com.jackops.rotavital.compartilhado.dominio.TipoComponente;
 import com.jackops.rotavital.cadeiafria.dados.AlertaRemessaRepository;
 import com.jackops.rotavital.cadeiafria.dados.LeituraTemperaturaRepository;
 import com.jackops.rotavital.cadeiafria.dados.RemessaRepository;
-import com.jackops.rotavital.logistica.dados.RotaRepository;
+import com.jackops.rotavital.logistica.negocio.aplicacao.ConsultaRotas;
 
 /**
  * História 6 - Monitoramento da cadeia fria durante o transporte. Recebe as
@@ -46,33 +44,28 @@ public class RemessaService {
     private final RemessaRepository remessaRepository;
     private final LeituraTemperaturaRepository leituraRepository;
     private final AlertaRemessaRepository alertaRepository;
-    private final RotaRepository rotaRepository;
+    private final ConsultaRotas consultaRotas;
     private final PilhaHistorico pilhaHistorico;
     private final int intervaloMaximoMinutos;
 
     public RemessaService(RemessaRepository remessaRepository, LeituraTemperaturaRepository leituraRepository,
-            AlertaRemessaRepository alertaRepository, RotaRepository rotaRepository, PilhaHistorico pilhaHistorico,
+            AlertaRemessaRepository alertaRepository, ConsultaRotas consultaRotas, PilhaHistorico pilhaHistorico,
             @Value("${rotavital.remessas.intervalo-maximo-minutos:10}") int intervaloMaximoMinutos) {
         this.remessaRepository = remessaRepository;
         this.leituraRepository = leituraRepository;
         this.alertaRepository = alertaRepository;
-        this.rotaRepository = rotaRepository;
+        this.consultaRotas = consultaRotas;
         this.pilhaHistorico = pilhaHistorico;
         this.intervaloMaximoMinutos = intervaloMaximoMinutos;
     }
 
     @Transactional
     public RemessaResponse despachar(CadastroRemessaRequest request) {
-        Rota rota = null;
-        if (request.rotaId() != null) {
-            rota = rotaRepository.findById(request.rotaId())
-                    .orElseThrow(() -> new RecursoNaoEncontradoException("Rota não encontrada"));
-            if (rota.getStatus() != StatusRota.CONFIRMADA) {
-                throw new RegraDeNegocioException("Confirme a rota antes de despachar a remessa");
-            }
+        if (request.rotaId() != null && !consultaRotas.estaConfirmada(request.rotaId())) {
+            throw new RegraDeNegocioException("Confirme a rota antes de despachar a remessa");
         }
         Remessa remessa = remessaRepository.save(
-                new Remessa(rota, request.tipoComponente(), request.sensorId().trim(), LocalDateTime.now()));
+                new Remessa(request.rotaId(), request.tipoComponente(), request.sensorId().trim(), LocalDateTime.now()));
         pilhaHistorico.empilhar("Despacho da remessa " + remessa.getId());
         return paraResponse(remessa);
     }
@@ -215,7 +208,7 @@ public class RemessaService {
                 .orElse(null);
         return new RemessaResponse(
                 remessa.getId(),
-                remessa.getRota() == null ? null : remessa.getRota().getId(),
+                remessa.getRotaId(),
                 remessa.getTipoComponente(),
                 remessa.getTipoComponente().getTemperaturaMinima(),
                 remessa.getTipoComponente().getTemperaturaMaxima(),

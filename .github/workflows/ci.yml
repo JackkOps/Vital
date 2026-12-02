@@ -64,3 +64,17 @@ jobs:
           fi
           echo "Disparando deploy em produção via webhook..."
           curl -f -X POST "$DEPLOY_HOOK_URL"
+
+  smoke-test:
+    name: Smoke Test pós-deploy
+    needs: deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Testar a versão nova no ar
+        env:
+          APP_URL: https://vital-tgrh.onrender.com
+        run: bash scripts/smoke-test.sh "$APP_URL" "$GITHUB_SHA"

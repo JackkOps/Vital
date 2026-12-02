@@ -13,11 +13,11 @@ import com.jackops.rotavital.atendimento.negocio.aplicacao.dto.AtualizacaoSolici
 import com.jackops.rotavital.atendimento.negocio.aplicacao.dto.CadastroSolicitacaoRequest;
 import com.jackops.rotavital.atendimento.negocio.aplicacao.dto.SolicitacaoResponse;
 import com.jackops.rotavital.infraestrutura.historico.PilhaHistorico;
-import com.jackops.rotavital.compartilhado.dominio.RegraDeNegocioException;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
-import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
 import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
-import com.jackops.rotavital.estoque.dados.BolsaRepository;
+import com.jackops.rotavital.atendimento.negocio.dominio.Requisicao;
+import com.jackops.rotavital.atendimento.negocio.dominio.RequisicaoRepository;
+import com.jackops.rotavital.estoque.negocio.aplicacao.ReservaDeBolsas;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangueRepository;
 
 import io.micrometer.observation.annotation.Observed;
@@ -37,14 +37,17 @@ public class SolicitacaoSangueService {
     private final SolicitacaoSangueRepository solicitacaoRepository;
     private final FilaRequisicoes filaRequisicoes;
     private final PilhaHistorico pilhaHistorico;
-    private final BolsaRepository bolsaRepository;
+    private final RequisicaoRepository requisicoes;
+    private final ReservaDeBolsas reservaDeBolsas;
 
     public SolicitacaoSangueService(SolicitacaoSangueRepository solicitacaoRepository,
-            FilaRequisicoes filaRequisicoes, PilhaHistorico pilhaHistorico, BolsaRepository bolsaRepository) {
+            FilaRequisicoes filaRequisicoes, PilhaHistorico pilhaHistorico, RequisicaoRepository requisicoes,
+            ReservaDeBolsas reservaDeBolsas) {
         this.solicitacaoRepository = solicitacaoRepository;
         this.filaRequisicoes = filaRequisicoes;
         this.pilhaHistorico = pilhaHistorico;
-        this.bolsaRepository = bolsaRepository;
+        this.requisicoes = requisicoes;
+        this.reservaDeBolsas = reservaDeBolsas;
     }
 
     /**
@@ -126,37 +129,26 @@ public class SolicitacaoSangueService {
             removerDaFila(id);
         }
         // As bolsas já alocadas continuam ALOCADA; só perdem o vínculo com o pedido excluído.
-        bolsaRepository.findBySolicitacaoIdOrderByIdAsc(id).forEach(bolsa -> bolsa.setSolicitacao(null));
+        reservaDeBolsas.desvincularDaRequisicao(id);
         solicitacaoRepository.delete(solicitacao);
         pilhaHistorico.empilhar("Exclusão de solicitação " + solicitacao.getId());
     }
 
     /**
      * Cancela o pedido: ele sai da fila e as bolsas já alocadas voltam ao estoque.
-     * Pedidos atendidos ou já cancelados não podem ser cancelados.
+     * A regra (atendidas ou já canceladas não podem ser canceladas) fica no agregado.
      */
     @Transactional
     public SolicitacaoResponse cancelar(Long id) {
-        SolicitacaoSangue solicitacao = solicitacaoRepository.travarPorId(id)
+        Requisicao requisicao = requisicoes.travarPorId(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Solicitação não encontrada"));
 
-        if (solicitacao.getStatus() == StatusRequisicao.CANCELADA) {
-            throw new RegraDeNegocioException("Solicitação já está cancelada");
-        }
-        if (solicitacao.getStatus() == StatusRequisicao.ATENDIDA) {
-            throw new RegraDeNegocioException("Solicitação já atendida não pode ser cancelada");
-        }
-
-        bolsaRepository.findBySolicitacaoIdOrderByIdAsc(id).forEach(bolsa -> {
-            bolsa.setStatus(StatusBolsa.DISPONIVEL);
-            bolsa.setSolicitacao(null);
-        });
-        solicitacao.setStatus(StatusRequisicao.CANCELADA);
-        SolicitacaoSangue salva = solicitacaoRepository.save(solicitacao);
+        requisicao.cancelar();
+        requisicoes.salvar(requisicao);
         recarregarFila();
-        pilhaHistorico.empilhar("Cancelamento de solicitação " + salva.getId());
-        return paraResponse(salva);
+        pilhaHistorico.empilhar("Cancelamento de solicitação " + id);
+        return paraResponse(solicitacaoRepository.findById(id).orElseThrow());
     }
 
     @Transactional(readOnly = true)
@@ -175,10 +167,12 @@ public class SolicitacaoSangueService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fila de solicitações vazia");
         }
 
-        solicitacao.setStatus(StatusRequisicao.EM_ATENDIMENTO);
-        SolicitacaoSangue salva = solicitacaoRepository.save(solicitacao);
-        pilhaHistorico.empilhar("Chamada de solicitação " + salva.getId());
-        return paraResponse(salva);
+        Requisicao requisicao = requisicoes.travarPorId(solicitacao.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitação não encontrada"));
+        requisicao.iniciarAtendimento();
+        requisicoes.salvar(requisicao);
+        pilhaHistorico.empilhar("Chamada de solicitação " + requisicao.getId());
+        return paraResponse(solicitacaoRepository.findById(requisicao.getId()).orElseThrow());
     }
 
     private SolicitacaoSangue buscarNaFila(Long id) {
@@ -221,6 +215,6 @@ public class SolicitacaoSangueService {
                 solicitacao.getQuantidade(),
                 solicitacao.getNivelUrgencia(),
                 solicitacao.getStatus(),
-                solicitacao.getId() == null ? 0 : bolsaRepository.countBySolicitacaoId(solicitacao.getId()));
+                solicitacao.getId() == null ? 0 : reservaDeBolsas.contarReservadas(solicitacao.getId()));
     }
 }

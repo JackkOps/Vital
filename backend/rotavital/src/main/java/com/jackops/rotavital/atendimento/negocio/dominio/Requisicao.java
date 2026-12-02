@@ -85,12 +85,7 @@ public class Requisicao {
      */
     public Alocacao alocar(BolsaCandidata bolsa, LocalDate validadeMinima, LocalDateTime agora) {
         Objects.requireNonNull(bolsa, "bolsa é obrigatória");
-        if (status == StatusRequisicao.CANCELADA) {
-            throw new RegraDeNegocioException(MSG_CANCELADA);
-        }
-        if (status == StatusRequisicao.ATENDIDA || quantidade.completaCom(alocacoes.size())) {
-            throw new RegraDeNegocioException(MSG_COMPLETA);
-        }
+        verificarSePodeReceberBolsa();
         if (jaTem(bolsa.bolsaId())) {
             throw new RegraDeNegocioException("Bolsa já está alocada a esta solicitação");
         }
@@ -114,6 +109,19 @@ public class Requisicao {
             status = StatusRequisicao.EM_ATENDIMENTO;
         }
         return alocacao;
+    }
+
+    /**
+     * Recusa a alocação antes mesmo de procurar bolsa: requisição cancelada (I5) ou que
+     * já recebeu a quantidade pedida (I2).
+     */
+    public void verificarSePodeReceberBolsa() {
+        if (status == StatusRequisicao.CANCELADA) {
+            throw new RegraDeNegocioException(MSG_CANCELADA);
+        }
+        if (status == StatusRequisicao.ATENDIDA || quantidade.completaCom(alocacoes.size())) {
+            throw new RegraDeNegocioException(MSG_COMPLETA);
+        }
     }
 
     /**

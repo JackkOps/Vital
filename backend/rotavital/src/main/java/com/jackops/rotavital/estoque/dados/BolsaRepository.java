@@ -23,6 +23,10 @@ public interface BolsaRepository extends JpaRepository<Bolsa, Long> {
     List<Bolsa> findBySolicitacaoIdOrderByIdAsc(Long solicitacaoId);
     long countBySolicitacaoId(Long solicitacaoId);
 
+    /** Linhas no formato [solicitacaoId, quantidade de bolsas reservadas]. */
+    @Query("select b.solicitacaoId, count(b) from Bolsa b where b.solicitacaoId is not null group by b.solicitacaoId")
+    List<Object[]> contarPorSolicitacao();
+
     /**
      * Busca as bolsas candidatas travando as linhas até o fim da transação, para que
      * duas alocações simultâneas não escolham a mesma bolsa.

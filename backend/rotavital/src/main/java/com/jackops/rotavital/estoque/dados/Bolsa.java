@@ -1,7 +1,5 @@
 package com.jackops.rotavital.estoque.dados;
 
-import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
-
 import java.time.LocalDate;
 
 import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
@@ -16,8 +14,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -53,11 +49,12 @@ public class Bolsa {
     private StatusBolsa status;
 
     /**
-     * Solicitação que recebeu a bolsa. Fica nula enquanto a bolsa não foi alocada.
+     * Id da requisição (contexto Atendimento) que reservou a bolsa. Fica nulo enquanto
+     * a bolsa não foi alocada. O Estoque guarda só o id: não conhece a classe da
+     * requisição nem lê a tabela dela.
      */
-    @ManyToOne
-    @JoinColumn(name = "solicitacao_id")
-    private SolicitacaoSangue solicitacao;
+    @Column(name = "solicitacao_id")
+    private Long solicitacaoId;
 
     public Bolsa() {
     }
@@ -142,12 +139,12 @@ public class Bolsa {
         this.status = status;
     }
 
-    public SolicitacaoSangue getSolicitacao() {
-        return solicitacao;
+    public Long getSolicitacaoId() {
+        return solicitacaoId;
     }
 
-    public void setSolicitacao(SolicitacaoSangue solicitacao) {
-        this.solicitacao = solicitacao;
+    public void setSolicitacaoId(Long solicitacaoId) {
+        this.solicitacaoId = solicitacaoId;
     }
 
     /** Validade da bolsa como objeto de valor do domínio do Estoque. */

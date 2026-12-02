@@ -5,6 +5,7 @@ import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
 import java.time.LocalDate;
 
 import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
+import com.jackops.rotavital.estoque.negocio.dominio.Validade;
 import com.jackops.rotavital.compartilhado.dominio.TipoComponente;
 import com.jackops.rotavital.compartilhado.dominio.TipoSanguineo;
 
@@ -149,11 +150,16 @@ public class Bolsa {
         this.solicitacao = solicitacao;
     }
 
+    /** Validade da bolsa como objeto de valor do domínio do Estoque. */
+    public Validade getValidade() {
+        return new Validade(dataValidade);
+    }
+
     /**
      * Uma bolsa está vencida quando sua validade é anterior à data informada.
      */
     public boolean estaVencidaEm(LocalDate data) {
-        return dataValidade.isBefore(data);
+        return getValidade().vencidaEm(data);
     }
 
     /**
@@ -161,8 +167,7 @@ public class Bolsa {
      * cai dentro da janela de alerta do seu tipo de componente.
      */
     public boolean estaProximaDoVencimentoEm(LocalDate data) {
-        LocalDate limiteAlerta = data.plusDays(tipoComponente.getDiasAlertaVencimento());
-        return !estaVencidaEm(data) && !dataValidade.isAfter(limiteAlerta);
+        return getValidade().proximaDoVencimentoEm(data, tipoComponente.getDiasAlertaVencimento());
     }
 
     public static class BolsaBuilder {

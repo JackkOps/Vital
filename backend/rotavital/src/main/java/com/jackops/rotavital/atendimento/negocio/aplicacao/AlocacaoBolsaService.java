@@ -152,28 +152,7 @@ public class AlocacaoBolsaService {
     }
 
     public boolean isCompativelPorTipoSanguineo(TipoSanguineo tipoReceptor, TipoSanguineo tipoDoador) {
-        return switch (tipoReceptor) {
-            case O_NEGATIVO -> tipoDoador == TipoSanguineo.O_NEGATIVO;
-            case O_POSITIVO -> tipoDoador == TipoSanguineo.O_NEGATIVO
-                    || tipoDoador == TipoSanguineo.O_POSITIVO;
-            case A_NEGATIVO -> tipoDoador == TipoSanguineo.O_NEGATIVO
-                    || tipoDoador == TipoSanguineo.A_NEGATIVO;
-            case A_POSITIVO -> tipoDoador == TipoSanguineo.O_NEGATIVO
-                    || tipoDoador == TipoSanguineo.O_POSITIVO
-                    || tipoDoador == TipoSanguineo.A_NEGATIVO
-                    || tipoDoador == TipoSanguineo.A_POSITIVO;
-            case B_NEGATIVO -> tipoDoador == TipoSanguineo.O_NEGATIVO
-                    || tipoDoador == TipoSanguineo.B_NEGATIVO;
-            case B_POSITIVO -> tipoDoador == TipoSanguineo.O_NEGATIVO
-                    || tipoDoador == TipoSanguineo.O_POSITIVO
-                    || tipoDoador == TipoSanguineo.B_NEGATIVO
-                    || tipoDoador == TipoSanguineo.B_POSITIVO;
-            case AB_NEGATIVO -> tipoDoador == TipoSanguineo.O_NEGATIVO
-                    || tipoDoador == TipoSanguineo.A_NEGATIVO
-                    || tipoDoador == TipoSanguineo.B_NEGATIVO
-                    || tipoDoador == TipoSanguineo.AB_NEGATIVO;
-            case AB_POSITIVO -> true;
-        };
+        return tipoReceptor.podeReceberDe(tipoDoador);
     }
 
     private BolsaResponse paraResponse(Bolsa bolsa) {

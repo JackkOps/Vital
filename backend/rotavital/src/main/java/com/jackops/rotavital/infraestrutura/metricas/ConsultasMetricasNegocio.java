@@ -36,7 +36,7 @@ public class ConsultasMetricasNegocio {
                 .getResultList();
     }
 
-    /** Linhas no formato [StatusSolicitacao, NivelUrgencia, long]. */
+    /** Linhas no formato [StatusRequisicao, NivelUrgencia, long]. */
     public List<Object[]> contarSolicitacoesPorStatusEUrgencia() {
         return em.createQuery(
                 "select s.status, s.nivelUrgencia, count(s) "

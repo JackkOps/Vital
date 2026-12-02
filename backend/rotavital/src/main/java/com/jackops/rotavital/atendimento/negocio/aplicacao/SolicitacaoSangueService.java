@@ -16,7 +16,7 @@ import com.jackops.rotavital.infraestrutura.historico.PilhaHistorico;
 import com.jackops.rotavital.compartilhado.dominio.RegraDeNegocioException;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
 import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 import com.jackops.rotavital.estoque.dados.BolsaRepository;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangueRepository;
 
@@ -122,7 +122,7 @@ public class SolicitacaoSangueService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Solicitação não encontrada"));
 
-        if (solicitacao.getStatus() == StatusSolicitacao.PENDENTE) {
+        if (solicitacao.getStatus() == StatusRequisicao.PENDENTE) {
             removerDaFila(id);
         }
         // As bolsas já alocadas continuam ALOCADA; só perdem o vínculo com o pedido excluído.
@@ -141,10 +141,10 @@ public class SolicitacaoSangueService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Solicitação não encontrada"));
 
-        if (solicitacao.getStatus() == StatusSolicitacao.CANCELADA) {
+        if (solicitacao.getStatus() == StatusRequisicao.CANCELADA) {
             throw new RegraDeNegocioException("Solicitação já está cancelada");
         }
-        if (solicitacao.getStatus() == StatusSolicitacao.ATENDIDA) {
+        if (solicitacao.getStatus() == StatusRequisicao.ATENDIDA) {
             throw new RegraDeNegocioException("Solicitação já atendida não pode ser cancelada");
         }
 
@@ -152,7 +152,7 @@ public class SolicitacaoSangueService {
             bolsa.setStatus(StatusBolsa.DISPONIVEL);
             bolsa.setSolicitacao(null);
         });
-        solicitacao.setStatus(StatusSolicitacao.CANCELADA);
+        solicitacao.setStatus(StatusRequisicao.CANCELADA);
         SolicitacaoSangue salva = solicitacaoRepository.save(solicitacao);
         recarregarFila();
         pilhaHistorico.empilhar("Cancelamento de solicitação " + salva.getId());
@@ -175,7 +175,7 @@ public class SolicitacaoSangueService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fila de solicitações vazia");
         }
 
-        solicitacao.setStatus(StatusSolicitacao.EM_ATENDIMENTO);
+        solicitacao.setStatus(StatusRequisicao.EM_ATENDIMENTO);
         SolicitacaoSangue salva = solicitacaoRepository.save(solicitacao);
         pilhaHistorico.empilhar("Chamada de solicitação " + salva.getId());
         return paraResponse(salva);
@@ -207,7 +207,7 @@ public class SolicitacaoSangueService {
 
     private void recarregarFila() {
         filaRequisicoes.limpar();
-        solicitacaoRepository.findByStatusOrderByIdAsc(StatusSolicitacao.PENDENTE).stream()
+        solicitacaoRepository.findByStatusOrderByIdAsc(StatusRequisicao.PENDENTE).stream()
                 .sorted(ORDEM_DE_ATENDIMENTO)
                 .forEach(filaRequisicoes::enfileirar);
     }

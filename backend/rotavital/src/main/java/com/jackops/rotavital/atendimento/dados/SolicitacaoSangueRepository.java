@@ -9,14 +9,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 
 import jakarta.persistence.LockModeType;
 
 @Repository
 public interface SolicitacaoSangueRepository extends JpaRepository<SolicitacaoSangue, Long> {
     List<SolicitacaoSangue> findAllByOrderByIdAsc();
-    List<SolicitacaoSangue> findByStatusOrderByIdAsc(StatusSolicitacao status);
+    List<SolicitacaoSangue> findByStatusOrderByIdAsc(StatusRequisicao status);
 
     /**
      * Trava a solicitação até o fim da transação, para que alocações simultâneas

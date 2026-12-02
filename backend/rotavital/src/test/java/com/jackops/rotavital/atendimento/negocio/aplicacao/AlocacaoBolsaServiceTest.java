@@ -22,7 +22,7 @@ import com.jackops.rotavital.compartilhado.dominio.RegraDeNegocioException;
 import com.jackops.rotavital.estoque.dados.Bolsa;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
 import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 import com.jackops.rotavital.compartilhado.dominio.TipoComponente;
 import com.jackops.rotavital.compartilhado.dominio.TipoSanguineo;
 import com.jackops.rotavital.estoque.dados.BolsaRepository;
@@ -184,12 +184,12 @@ class AlocacaoBolsaServiceTest {
 
         RespostaAlocacaoBolsa primeira = alocacaoBolsaService.alocarBolsaCompativel(solicitacao.getId());
         assertEquals(1, primeira.getBolsasAlocadas());
-        assertEquals(StatusSolicitacao.EM_ATENDIMENTO, primeira.getStatusSolicitacao());
+        assertEquals(StatusRequisicao.EM_ATENDIMENTO, primeira.getStatusSolicitacao());
 
         RespostaAlocacaoBolsa segunda = alocacaoBolsaService.alocarBolsaCompativel(solicitacao.getId());
         assertEquals(2, segunda.getBolsasAlocadas());
-        assertEquals(StatusSolicitacao.ATENDIDA, segunda.getStatusSolicitacao());
-        assertEquals(StatusSolicitacao.ATENDIDA,
+        assertEquals(StatusRequisicao.ATENDIDA, segunda.getStatusSolicitacao());
+        assertEquals(StatusRequisicao.ATENDIDA,
                 solicitacaoSangueRepository.findById(solicitacao.getId()).orElseThrow().getStatus());
     }
 
@@ -210,7 +210,7 @@ class AlocacaoBolsaServiceTest {
     @Test
     void deveRecusarAlocacaoParaSolicitacaoCancelada() {
         SolicitacaoSangue solicitacao = criarSolicitacao(TipoSanguineo.O_POSITIVO);
-        solicitacao.setStatus(StatusSolicitacao.CANCELADA);
+        solicitacao.setStatus(StatusRequisicao.CANCELADA);
         solicitacaoSangueRepository.save(solicitacao);
         criarBolsa(TipoSanguineo.O_POSITIVO, LocalDate.now().plusDays(10), StatusBolsa.DISPONIVEL);
 
@@ -225,7 +225,7 @@ class AlocacaoBolsaServiceTest {
         RespostaAlocacaoBolsa resposta = alocacaoBolsaService.alocarBolsaCompativel(solicitacao.getId());
 
         assertEquals(0, resposta.getBolsasAlocadas());
-        assertEquals(StatusSolicitacao.PENDENTE, resposta.getStatusSolicitacao());
+        assertEquals(StatusRequisicao.PENDENTE, resposta.getStatusSolicitacao());
         assertNull(resposta.getBolsaId());
     }
 
@@ -269,7 +269,7 @@ class AlocacaoBolsaServiceTest {
         assertEquals(StatusBolsa.DISPONIVEL, devolvida.status());
         assertNull(devolvida.solicitacaoId());
         assertEquals(0, bolsaRepository.countBySolicitacaoId(solicitacao.getId()));
-        assertEquals(StatusSolicitacao.EM_ATENDIMENTO,
+        assertEquals(StatusRequisicao.EM_ATENDIMENTO,
                 solicitacaoSangueRepository.findById(solicitacao.getId()).orElseThrow().getStatus());
     }
 

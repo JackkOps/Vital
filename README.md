@@ -400,8 +400,8 @@ Ciclos **vermelho → verde → refatoração** visíveis nos commits (os de "ve
 
 | Ciclo | Vermelho | Verde | Refatoração |
 |---|---|---|---|
-| Objetos de valor | `5704ce1` testes de `TipoSanguineo` e `Validade` | `f6c68b7` implementação mínima | `57304dd` regra ABO/Rh por antígenos; serviços usam os objetos de valor |
-| Agregado | `d22c11a` testes de `Requisicao`, `Quantidade` e `SeletorFefo` | `d9719ee` comportamento do agregado | `7c62603` casos de uso passam pelo agregado |
+| Objetos de valor | `d993291` testes de `TipoSanguineo` e `Validade` | `c8ceba0` implementação mínima | `09aaa65` regra ABO/Rh por antígenos; serviços usam os objetos de valor |
+| Agregado | `927f363` testes de `Requisicao`, `Quantidade` e `SeletorFefo` | `c5c27d9` comportamento do agregado | `8ea8bc9` casos de uso passam pelo agregado |
 
 #### 9.4 Esteira
 

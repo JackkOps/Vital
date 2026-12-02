@@ -1,7 +1,7 @@
 # language: pt
 # História âncora da Parte 2 (contexto Atendimento, agregado Requisicao).
 # Invariantes cobertas: I2 (não passa da quantidade pedida) e I3 (só bolsa compatível),
-# com a regra FEFO do SeletorFefo. Será automatizado na Parte 3.
+# com a regra FEFO do SeletorFefo. Automatizado na Parte 3 (bdd/AlocacaoRequisicaoSteps).
 Funcionalidade: Alocação de bolsas a uma requisição hospitalar
   Como Marina, operadora do banco de sangue do HEMOPE
   Quero alocar a uma requisição só bolsas compatíveis, na quantidade pedida e vencendo primeiro

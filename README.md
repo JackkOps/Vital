@@ -115,7 +115,8 @@ A esteira de integração e entrega contínua está implementada via **GitHub Ac
   3. Compilação do pacote JAR.
   4. Build e validação do `Dockerfile` multi-stage.
 * **Deploy Contínuo (CD):** Disparado automaticamente após merge na branch `main` mediante aprovação de todos os gates.
-* **URL Pública do Sistema no Ar:** `[Pendente de deploy remoto no Render/Railway via webhook DEPLOY_HOOK_URL]`.
+* **URL Pública do Sistema no Ar:** https://vital-tgrh.onrender.com
+* **Smoke test pós-deploy:** o job `smoke-test` confere a versão nova no ar depois de cada deploy (ver seção 9.4).
 * **Procedimento de Rollback:**
   Em caso de falha em produção:
   1. No painel do provedor de deploy (Render/Railway), selecione o deploy anterior íntegro e acione o rollback imediato.
@@ -341,6 +342,89 @@ pelos traces) — está em [`docs/observabilidade.md`](docs/observabilidade.md).
 
 ---
 
+### 9. 🏛️ Arquitetura — DDD em código (Trabalho U2 · Parte 3)
+
+O backend foi reorganizado conforme o plano da Parte 2 ([`docs/arquitetura/`](docs/arquitetura/README.md): mapa de contextos, agregado `Requisicao`, três camadas e ADRs). A spec da história âncora foi escrita antes do código, em [`specs/atendimento/spec.md`](specs/atendimento/spec.md) (SDD, opção da spec em Markdown).
+
+**Versão no ar:** https://vital-tgrh.onrender.com (publicada pela esteira da Parte 1: testes → deploy → smoke test).
+
+#### 9.1 Contextos e camadas
+
+Pacote base `com.jackops.rotavital`. Cada bounded context é um pacote com as três camadas lógicas:
+
+| Contexto | Tipo | `apresentacao` | `negocio.aplicacao` | `negocio.dominio` | `dados` |
+|---|---|---|---|---|---|
+| `atendimento` | core | `SolicitacaoSangueController`, `AlocacaoBolsaController` | `AlocacaoBolsaService`, `SolicitacaoSangueService`, `ConsultaRequisicoes` | **`Requisicao`** (raiz), `Alocacao`, `Quantidade`, `BolsaCandidata`, `SeletorFefo`, `StatusRequisicao`, `NivelUrgencia`, `RequisicaoRepository`, `EstoqueDeBolsas` | `RequisicaoRepositoryJpa`, `EstoqueGateway` (camada anticorrupção), `SolicitacaoSangue` |
+| `estoque` | suporte | `BolsaController`, `ValidadeBolsaController` | `BolsaService`, `ValidadeBolsaService`, `ReservaDeBolsas` (serviço aberto), `ConsultaEstoque` | **`Validade`**, `StatusBolsa`, `MotivoBaixa` | `Bolsa`, `BaixaBolsa`, repositórios |
+| `logistica` | core | `RotaController` | `RotaService`, `ConsultaRotas`, `RequisicaoAtendidaListener` | `Grafo`, `HeapMinimo` (Dijkstra), `StatusRota`, `TipoLocal` | `LocalRede`, `Trecho`, `Rota`, repositórios |
+| `cadeiafria` | core | `RemessaController` | `RemessaService`, `VerificacaoSensoresAgendada` | `CondicaoRemessa`, `StatusRemessa`, `TipoAlertaRemessa` | `Remessa`, `LeituraTemperatura`, `AlertaRemessa`, repositórios |
+| `indicadores` | genérico | `IndicadoresController` | `IndicadoresService` | — | — (só lê pelas consultas dos outros contextos) |
+| `compartilhado` | shared kernel | — | — | **`TipoSanguineo`**, `TipoComponente`, exceções de negócio, eventos (`EventoDeDominio`, `RequisicaoAtendida`) | — |
+| `infraestrutura` | técnico | `ApiExceptionHandler`, `VersaoController`, diagnóstico | histórico (pilha), métricas, configuração | — | — |
+
+Regras de dependência, conferidas a cada build por [`ArquiteturaTest`](backend/rotavital/src/test/java/com/jackops/rotavital/ArquiteturaTest.java):
+
+* o domínio é Java puro: não importa Spring, JPA, controller, repositório concreto nem outra camada;
+* controller não usa repositório; a aplicação não depende da apresentação;
+* um contexto só usa outro pela camada de aplicação dele (serviço aberto ou consulta), nunca pelo domínio nem pela tabela do outro. Ex.: o Atendimento reserva bolsas pelo `ReservaDeBolsas` do Estoque, através do `EstoqueGateway`; a `Bolsa` guarda só o id da requisição e a `Remessa` só o id da rota.
+
+#### 9.2 Agregado, objetos de valor e evento
+
+* **`Requisicao`** ([atendimento/negocio/dominio](backend/rotavital/src/main/java/com/jackops/rotavital/atendimento/negocio/dominio/)) é o único ponto de mudança de status e de alocações (`alocar`, `cancelarAlocacao`, `cancelar`, `iniciarAtendimento`) e recusa o que quebra as invariantes I1 a I6 da spec, com as mesmas mensagens da API. O repositório é uma interface do domínio implementada em `dados`.
+* **Objetos de valor imutáveis, validados no construtor:** `TipoSanguineo` (`podeReceberDe`, `deDescricao`), `Validade`, `Quantidade` (1 a 10) e `BolsaCandidata`.
+* **`SeletorFefo`** (serviço de domínio) escolhe, entre as bolsas aceitas pela requisição, a que vence primeiro.
+* **Evento de domínio:** ao completar a quantidade, o agregado gera `RequisicaoAtendida`; o `AlocacaoBolsaService` publica com `ApplicationEventPublisher` e a Logística consome com `@TransactionalEventListener` depois do commit (ADR 0002), registrando no histórico que a entrega está pronta para rota.
+* Os nomes do glossário estão no código e nos testes. Tabela, rotas e JSON da API continuam com "solicitação" para não quebrar o frontend; `RequisicaoRepositoryJpa` faz a tradução.
+
+#### 9.3 Testes e TDD
+
+| Tipo | Onde | Sem Spring e sem banco? |
+|---|---|---|
+| Unitários do domínio (55 testes) | `TipoSanguineoTest`, `ValidadeTest`, `QuantidadeTest`, `RequisicaoTest`, `SeletorFefoTest` | Sim |
+| Cenário Gherkin da história âncora | [`docs/arquitetura/bdd/alocacao-requisicao.feature`](docs/arquitetura/bdd/alocacao-requisicao.feature) + `bdd/AlocacaoRequisicaoSteps` (Cucumber pela API) | Não (Spring + H2) |
+| Evento entre contextos | `RequisicaoAtendidaListenerTest` | Não |
+| Regras de arquitetura | `ArquiteturaTest` | Sim |
+| Testes anteriores (integração, controllers, BDD das histórias) | demais pacotes | Não |
+
+Total: **248 testes**, todos verdes. Para rodar:
+
+```bash
+cd backend/rotavital
+./mvnw test                                                                   # tudo (o mesmo que a esteira roda)
+./mvnw test -Dtest='TipoSanguineoTest,ValidadeTest,QuantidadeTest,RequisicaoTest,SeletorFefoTest'   # só o domínio
+./mvnw test -Dtest=RunCucumberTest                                            # só os cenários Gherkin
+./mvnw test -Dtest=ArquiteturaTest                                            # só as regras de dependência
+```
+
+Ciclos **vermelho → verde → refatoração** visíveis nos commits (os de "vermelho" falham de propósito na esteira):
+
+| Ciclo | Vermelho | Verde | Refatoração |
+|---|---|---|---|
+| Objetos de valor | `5704ce1` testes de `TipoSanguineo` e `Validade` | `f6c68b7` implementação mínima | `57304dd` regra ABO/Rh por antígenos; serviços usam os objetos de valor |
+| Agregado | `d22c11a` testes de `Requisicao`, `Quantidade` e `SeletorFefo` | `d9719ee` comportamento do agregado | `7c62603` casos de uso passam pelo agregado |
+
+#### 9.4 Esteira
+
+O [`ci.yml`](.github/workflows/ci.yml) roda testes unitários, de integração e BDD em todo push e PR. O deploy só roda em push na `main` e depende do job de testes, então um teste vermelho impede a publicação. Depois do deploy, o job **smoke-test** executa [`scripts/smoke-test.sh`](scripts/smoke-test.sh): espera `GET /api/versao` devolver o commit que acabou de passar (o Render informa `RENDER_GIT_COMMIT`; no plano gratuito o serviço pode levar alguns minutos para acordar) e confere uma rota de cada contexto e o contrato de erro da alocação.
+
+#### 9.5 Diferenças em relação ao plano da Parte 2
+
+* **Remessa ficou na Cadeia Fria**, não na Logística: no código, a remessa é a unidade monitorada (sensor, condição térmica, leituras), o que o plano chamava de `MonitoramentoRemessa`. Ela guarda só o id da rota.
+* **Contextos de suporte mantêm modelo anêmico:** em Estoque, Logística e Cadeia Fria as entidades JPA ficam em `dados` e as regras continuam nos serviços de aplicação; o modelo rico foi feito no core (Atendimento), onde está a regra crítica. O Estoque ganhou o objeto de valor `Validade`.
+* **Indicadores** não tem `dominio` nem `dados`: só calcula a partir das consultas de leitura de Estoque e Atendimento.
+* **Histórico de operações** (pilha) ficou em `infraestrutura.historico`, porque todos os contextos registram nele.
+* **Regras de arquitetura** são conferidas por um teste que lê os imports, em vez do ArchUnit citado no plano, para não acrescentar dependência.
+* **Outbox** (ADR 0002) não foi implementado: o evento é publicado em processo, depois do commit.
+* O banco continua único (monolito modular, ADR 0001); as chaves estrangeiras antigas entre tabelas de contextos diferentes seguem no schema, mas nenhum código de um contexto lê a tabela de outro.
+
+#### 9.6 Uso de IA (Parte 3)
+
+* **Ferramenta:** Claude (Anthropic).
+* **O que a IA fez:** proposta da organização em pacotes por contexto e camada a partir do plano da Parte 2; rascunho da spec, dos testes de domínio, do agregado `Requisicao`, do gateway do Estoque, dos passos Cucumber, do teste de arquitetura, do smoke test e desta seção.
+* **O que a equipe conferiu:** suíte completa rodando localmente (`./mvnw test`, 248 testes verdes); cada commit do histórico vermelho → verde → refatoração conferido (os de "vermelho" falham só nos testes novos); mensagens e códigos HTTP da API iguais aos de antes; cenário Gherkin igual ao aprovado na Parte 2; smoke test executado contra a aplicação rodando localmente.
+
+---
+
 ## Estrutura de Pastas
 
 ```text
@@ -352,18 +436,19 @@ pelos traces) — está em [`docs/observabilidade.md`](docs/observabilidade.md).
 |-- backend/
 |   `-- rotavital/
 |       |-- src/main/java/com/jackops/rotavital/
-|       |   |-- controller/
-|       |   |-- dto/
-|       |   |-- estrutura/
-|       |   |-- exception/
-|       |   |-- model/
-|       |   |-- repository/
-|       |   `-- service/
+|       |   |-- atendimento/      (apresentacao, negocio/aplicacao, negocio/dominio, dados)
+|       |   |-- estoque/          (apresentacao, negocio/aplicacao, negocio/dominio, dados)
+|       |   |-- logistica/        (apresentacao, negocio/aplicacao, negocio/dominio, dados)
+|       |   |-- cadeiafria/       (apresentacao, negocio/aplicacao, negocio/dominio, dados)
+|       |   |-- indicadores/      (apresentacao, negocio/aplicacao)
+|       |   |-- compartilhado/    (dominio, estrutura)
+|       |   `-- infraestrutura/   (config, historico, metricas, web)
 |       |-- src/main/resources/static/
 |       |-- src/test/java/com/jackops/rotavital/
 |       |-- E2-TDD.md
 |       `-- pom.xml
 |-- docs/
+|   |-- arquitetura/
 |   |-- bdd/
 |   |-- evidencias/
 |   |-- rota-vital-historias-usuario.md
@@ -386,10 +471,13 @@ pelos traces) — está em [`docs/observabilidade.md`](docs/observabilidade.md).
 |   `-- Makefile
 |-- frontend/
 |-- scripts/
+|   |-- smoke-test.sh
 |   |-- verificar-citacoes.ps1
 |   `-- citacoes-c-java.json
 |-- .env.example
 |-- .gitignore
+|-- specs/
+|   `-- atendimento/spec.md
 |-- compose.yaml
 |-- Dockerfile
 `-- README.md

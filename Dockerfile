@@ -10,9 +10,11 @@ COPY backend/rotavital/.mvn/ backend/rotavital/.mvn/
 COPY backend/rotavital/mvnw backend/rotavital/pom.xml backend/rotavital/
 RUN chmod +x backend/rotavital/mvnw && cd backend/rotavital && ./mvnw dependency:go-offline -B || true
 
-# Copia código-fonte e especificações Gherkin (usadas por ../../docs/bdd no POM)
+# Copia código-fonte e especificações Gherkin (usadas por ../../docs/bdd e
+# ../../docs/arquitetura/bdd no POM)
 COPY backend/rotavital/src/ backend/rotavital/src/
 COPY docs/bdd/ docs/bdd/
+COPY docs/arquitetura/bdd/ docs/arquitetura/bdd/
 
 # Compila o projeto e roda a suíte de testes (unitários, integração e BDD)
 WORKDIR /repo/backend/rotavital

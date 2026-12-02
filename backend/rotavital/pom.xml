@@ -145,6 +145,7 @@
 		<testResources>
 			<testResource><directory>src/test/resources</directory></testResource>
 			<testResource><directory>../../docs/bdd</directory><targetPath>features</targetPath><includes><include>*.feature</include></includes></testResource>
+			<testResource><directory>../../docs/arquitetura/bdd</directory><targetPath>features</targetPath><includes><include>*.feature</include></includes></testResource>
 		</testResources>
 		<plugins>
 			<plugin>

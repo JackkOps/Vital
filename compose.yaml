@@ -46,9 +46,12 @@ services:
       # passou a registrar "dropped 119720 span(s) ... queue is full".
       # Com a amostragem reduzida a 10% o volume já cai muito; a fila e o lote
       # maiores absorvem os picos sem descartar dado.
-      OTEL_BSP_MAX_QUEUE_SIZE: "8192"
-      OTEL_BSP_MAX_EXPORT_BATCH_SIZE: "1024"
-      OTEL_BSP_SCHEDULE_DELAY: "2000"
+      # Mesmos valores de antes (OTEL_BSP_*), agora com o nome da propriedade do
+      # Spring, porque as variaveis OTEL_* nao sao mais traduzidas
+      # (management.opentelemetry.map-environment-variables=false).
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_MAX_QUEUE_SIZE: "8192"
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_MAX_BATCH_SIZE: "1024"
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_SCHEDULE_DELAY: "2s"
     ports:
       - "${SERVER_PORT:-8080}:8080"
     healthcheck:

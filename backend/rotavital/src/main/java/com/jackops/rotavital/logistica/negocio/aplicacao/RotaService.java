@@ -31,7 +31,7 @@ import com.jackops.rotavital.logistica.dados.Rota;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
 import com.jackops.rotavital.logistica.dados.Trecho;
 import com.jackops.rotavital.logistica.negocio.dominio.StatusRota;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 import com.jackops.rotavital.logistica.dados.LocalRedeRepository;
 import com.jackops.rotavital.logistica.dados.RotaRepository;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangueRepository;
@@ -187,7 +187,7 @@ public class RotaService {
             for (Long id : request.solicitacaoIds()) {
                 SolicitacaoSangue solicitacao = solicitacaoRepository.findById(id)
                         .orElseThrow(() -> new RecursoNaoEncontradoException("Solicitação não encontrada: " + id));
-                if (solicitacao.getStatus() == StatusSolicitacao.CANCELADA) {
+                if (solicitacao.getStatus() == StatusRequisicao.CANCELADA) {
                     throw new RegraDeNegocioException("Solicitação " + id + " está cancelada");
                 }
                 LocalRede local = localRepository.findByNomeIgnoreCase(solicitacao.getNomeHospital().trim())

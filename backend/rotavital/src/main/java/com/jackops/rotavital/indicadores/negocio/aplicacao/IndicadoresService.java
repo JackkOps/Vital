@@ -24,7 +24,7 @@ import com.jackops.rotavital.indicadores.negocio.aplicacao.dto.SituacaoComponent
 import com.jackops.rotavital.estoque.dados.Bolsa;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
 import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 import com.jackops.rotavital.compartilhado.dominio.TipoComponente;
 import com.jackops.rotavital.compartilhado.dominio.TipoSanguineo;
 import com.jackops.rotavital.estoque.dados.BolsaRepository;
@@ -192,7 +192,7 @@ public class IndicadoresService {
      */
     private Double calcularTempoMedioAtendimento(List<SolicitacaoSangue> solicitacoes, LocalDate inicio, LocalDate fim) {
         var minutos = solicitacoes.stream()
-                .filter(solicitacao -> solicitacao.getStatus() == StatusSolicitacao.ATENDIDA)
+                .filter(solicitacao -> solicitacao.getStatus() == StatusRequisicao.ATENDIDA)
                 .filter(solicitacao -> solicitacao.getCriadaEm() != null)
                 .filter(solicitacao -> dentro(solicitacao.getAtendidaEm(), inicio, fim))
                 .mapToLong(solicitacao -> Duration.between(solicitacao.getCriadaEm(), solicitacao.getAtendidaEm()).toMinutes())
@@ -250,8 +250,8 @@ public class IndicadoresService {
     }
 
     private boolean estaEmAberto(SolicitacaoSangue solicitacao) {
-        return solicitacao.getStatus() == StatusSolicitacao.PENDENTE
-                || solicitacao.getStatus() == StatusSolicitacao.EM_ATENDIMENTO;
+        return solicitacao.getStatus() == StatusRequisicao.PENDENTE
+                || solicitacao.getStatus() == StatusRequisicao.EM_ATENDIMENTO;
     }
 
     private static boolean dentro(LocalDate data, LocalDate inicio, LocalDate fim) {

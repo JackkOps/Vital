@@ -1,19 +1,19 @@
 package com.jackops.rotavital.atendimento.negocio.aplicacao.dto;
 
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 
 public class RespostaAlocacaoBolsa {
     private Long bolsaId;
     private boolean alocada;
     private String mensagem;
     private long bolsasAlocadas;
-    private StatusSolicitacao statusSolicitacao;
+    private StatusRequisicao statusSolicitacao;
 
     public RespostaAlocacaoBolsa() {
     }
 
     public RespostaAlocacaoBolsa(Long bolsaId, boolean alocada, String mensagem,
-                                 long bolsasAlocadas, StatusSolicitacao statusSolicitacao) {
+                                 long bolsasAlocadas, StatusRequisicao statusSolicitacao) {
         this.bolsaId = bolsaId;
         this.alocada = alocada;
         this.mensagem = mensagem;
@@ -53,11 +53,11 @@ public class RespostaAlocacaoBolsa {
         this.bolsasAlocadas = bolsasAlocadas;
     }
 
-    public StatusSolicitacao getStatusSolicitacao() {
+    public StatusRequisicao getStatusSolicitacao() {
         return statusSolicitacao;
     }
 
-    public void setStatusSolicitacao(StatusSolicitacao statusSolicitacao) {
+    public void setStatusSolicitacao(StatusRequisicao statusSolicitacao) {
         this.statusSolicitacao = statusSolicitacao;
     }
 }

@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import com.jackops.rotavital.compartilhado.dominio.TipoComponente;
 import com.jackops.rotavital.compartilhado.dominio.TipoSanguineo;
 import com.jackops.rotavital.atendimento.negocio.dominio.NivelUrgencia;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -48,7 +48,7 @@ public class SolicitacaoSangue {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable=false)
-    private StatusSolicitacao status = StatusSolicitacao.PENDENTE;
+    private StatusRequisicao status = StatusRequisicao.PENDENTE;
 
     /** Momento em que o pedido foi registrado. */
     private LocalDateTime criadaEm;
@@ -120,11 +120,11 @@ public class SolicitacaoSangue {
         this.nivelUrgencia = nivelUrgencia;
     }
 
-    public StatusSolicitacao getStatus(){
+    public StatusRequisicao getStatus(){
         return status;
     }
 
-    public void setStatus(StatusSolicitacao status){
+    public void setStatus(StatusRequisicao status){
         this.status = status;
     }
 

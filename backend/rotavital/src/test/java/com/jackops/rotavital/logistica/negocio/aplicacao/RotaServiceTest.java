@@ -23,7 +23,7 @@ import com.jackops.rotavital.compartilhado.dominio.RecursoNaoEncontradoException
 import com.jackops.rotavital.compartilhado.dominio.RegraDeNegocioException;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
 import com.jackops.rotavital.logistica.negocio.dominio.StatusRota;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 import com.jackops.rotavital.compartilhado.dominio.TipoComponente;
 import com.jackops.rotavital.compartilhado.dominio.TipoSanguineo;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangueRepository;
@@ -118,7 +118,7 @@ class RotaServiceTest {
 
     @Test
     void deveUsarOHospitalDasSolicitacoesComoDestino() {
-        SolicitacaoSangue solicitacao = solicitar("hospital jayme da fonte", StatusSolicitacao.ATENDIDA);
+        SolicitacaoSangue solicitacao = solicitar("hospital jayme da fonte", StatusRequisicao.ATENDIDA);
 
         RotaResponse rota = rotaService.calcular(pedido(null, List.of(solicitacao.getId())));
 
@@ -127,8 +127,8 @@ class RotaServiceTest {
 
     @Test
     void deveRecusarSolicitacaoDeHospitalForaDaRedeOuCancelada() {
-        SolicitacaoSangue foraDaRede = solicitar("Hospital Inexistente", StatusSolicitacao.PENDENTE);
-        SolicitacaoSangue cancelada = solicitar("Hospital Jayme da Fonte", StatusSolicitacao.CANCELADA);
+        SolicitacaoSangue foraDaRede = solicitar("Hospital Inexistente", StatusRequisicao.PENDENTE);
+        SolicitacaoSangue cancelada = solicitar("Hospital Jayme da Fonte", StatusRequisicao.CANCELADA);
 
         assertThrows(RegraDeNegocioException.class,
                 () -> rotaService.calcular(pedido(null, List.of(foraDaRede.getId()))));
@@ -161,7 +161,7 @@ class RotaServiceTest {
         return locais.stream().map(LocalRedeResponse::id).toList();
     }
 
-    private SolicitacaoSangue solicitar(String hospital, StatusSolicitacao status) {
+    private SolicitacaoSangue solicitar(String hospital, StatusRequisicao status) {
         SolicitacaoSangue solicitacao = SolicitacaoSangue.builder()
                 .nomeHospital(hospital)
                 .tipoSanguineo(TipoSanguineo.O_POSITIVO)

@@ -16,7 +16,7 @@ import com.jackops.rotavital.compartilhado.dominio.RegraDeNegocioException;
 import com.jackops.rotavital.estoque.dados.Bolsa;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
 import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 import com.jackops.rotavital.compartilhado.dominio.TipoSanguineo;
 import com.jackops.rotavital.estoque.dados.BolsaRepository;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangueRepository;
@@ -57,12 +57,12 @@ public class AlocacaoBolsaService {
         SolicitacaoSangue solicitacao = solicitacaoSangueRepository.travarPorId(solicitacaoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Solicitação não encontrada"));
 
-        if (solicitacao.getStatus() == StatusSolicitacao.CANCELADA) {
+        if (solicitacao.getStatus() == StatusRequisicao.CANCELADA) {
             throw new RegraDeNegocioException("Solicitação cancelada não recebe bolsas");
         }
 
         long jaAlocadas = bolsaRepository.countBySolicitacaoId(solicitacaoId);
-        if (solicitacao.getStatus() == StatusSolicitacao.ATENDIDA || jaAlocadas >= solicitacao.getQuantidade()) {
+        if (solicitacao.getStatus() == StatusRequisicao.ATENDIDA || jaAlocadas >= solicitacao.getQuantidade()) {
             throw new RegraDeNegocioException("Solicitação já recebeu a quantidade de bolsas pedida");
         }
 
@@ -91,10 +91,10 @@ public class AlocacaoBolsaService {
 
         long alocadas = jaAlocadas + 1;
         if (alocadas >= solicitacao.getQuantidade()) {
-            solicitacao.setStatus(StatusSolicitacao.ATENDIDA);
+            solicitacao.setStatus(StatusRequisicao.ATENDIDA);
             solicitacao.setAtendidaEm(LocalDateTime.now());
         } else {
-            solicitacao.setStatus(StatusSolicitacao.EM_ATENDIMENTO);
+            solicitacao.setStatus(StatusRequisicao.EM_ATENDIMENTO);
         }
         solicitacaoSangueRepository.save(solicitacao);
 
@@ -122,8 +122,8 @@ public class AlocacaoBolsaService {
         SolicitacaoSangue solicitacao = bolsa.getSolicitacao();
         if (solicitacao != null) {
             solicitacao = solicitacaoSangueRepository.travarPorId(solicitacao.getId()).orElseThrow();
-            if (solicitacao.getStatus() == StatusSolicitacao.ATENDIDA) {
-                solicitacao.setStatus(StatusSolicitacao.EM_ATENDIMENTO);
+            if (solicitacao.getStatus() == StatusRequisicao.ATENDIDA) {
+                solicitacao.setStatus(StatusRequisicao.EM_ATENDIMENTO);
                 solicitacao.setAtendidaEm(null);
                 solicitacaoSangueRepository.save(solicitacao);
             }

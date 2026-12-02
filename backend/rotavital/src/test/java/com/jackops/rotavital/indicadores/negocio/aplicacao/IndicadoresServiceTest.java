@@ -23,7 +23,7 @@ import com.jackops.rotavital.estoque.dados.Bolsa;
 import com.jackops.rotavital.atendimento.dados.SolicitacaoSangue;
 import com.jackops.rotavital.atendimento.negocio.dominio.NivelUrgencia;
 import com.jackops.rotavital.estoque.negocio.dominio.StatusBolsa;
-import com.jackops.rotavital.atendimento.negocio.dominio.StatusSolicitacao;
+import com.jackops.rotavital.atendimento.negocio.dominio.StatusRequisicao;
 import com.jackops.rotavital.compartilhado.dominio.TipoComponente;
 import com.jackops.rotavital.compartilhado.dominio.TipoSanguineo;
 import com.jackops.rotavital.estoque.dados.BolsaRepository;
@@ -80,10 +80,10 @@ class IndicadoresServiceTest {
 
     @Test
     void deveSomarSomenteDemandaPendenteEEmAtendimento() {
-        criarSolicitacao(2, StatusSolicitacao.PENDENTE);
-        criarSolicitacao(3, StatusSolicitacao.EM_ATENDIMENTO);
-        criarSolicitacao(20, StatusSolicitacao.ATENDIDA);
-        criarSolicitacao(40, StatusSolicitacao.CANCELADA);
+        criarSolicitacao(2, StatusRequisicao.PENDENTE);
+        criarSolicitacao(3, StatusRequisicao.EM_ATENDIMENTO);
+        criarSolicitacao(20, StatusRequisicao.ATENDIDA);
+        criarSolicitacao(40, StatusRequisicao.CANCELADA);
 
         var resposta = indicadoresService.consultar();
 
@@ -135,7 +135,7 @@ class IndicadoresServiceTest {
         LocalDateTime agora = LocalDateTime.now();
         criarSolicitacaoAtendida(agora.minusHours(3), agora);
         criarSolicitacaoAtendida(agora.minusHours(5), agora);
-        criarSolicitacao(1, StatusSolicitacao.PENDENTE);
+        criarSolicitacao(1, StatusRequisicao.PENDENTE);
 
         var resposta = indicadoresService.consultar();
 
@@ -146,7 +146,7 @@ class IndicadoresServiceTest {
     void deveDestacarComponenteComEstoqueAbaixoDoNivelCritico() {
         criarBolsa("HEM-1", LocalDate.now().plusDays(10), StatusBolsa.DISPONIVEL);
         criarBolsa("HEM-2", LocalDate.now().plusDays(10), StatusBolsa.DISPONIVEL);
-        criarSolicitacao(3, StatusSolicitacao.PENDENTE);
+        criarSolicitacao(3, StatusRequisicao.PENDENTE);
 
         var resposta = indicadoresService.consultar();
 
@@ -161,7 +161,7 @@ class IndicadoresServiceTest {
     @Test
     void deveFiltrarPorComponenteEHospital() {
         criarBolsa("HEM-1", LocalDate.now().plusDays(10), StatusBolsa.DISPONIVEL);
-        criarSolicitacao(2, StatusSolicitacao.PENDENTE);
+        criarSolicitacao(2, StatusRequisicao.PENDENTE);
         SolicitacaoSangue outroHospital = SolicitacaoSangue.builder()
                 .nomeHospital("Hospital Outro")
                 .tipoSanguineo(TipoSanguineo.O_POSITIVO)
@@ -211,7 +211,7 @@ class IndicadoresServiceTest {
                 .tipoComponente(TipoComponente.HEMACIAS)
                 .quantidade(1)
                 .build();
-        solicitacao.setStatus(StatusSolicitacao.ATENDIDA);
+        solicitacao.setStatus(StatusRequisicao.ATENDIDA);
         solicitacao.setCriadaEm(criadaEm);
         solicitacao.setAtendidaEm(atendidaEm);
         solicitacaoRepository.save(solicitacao);
@@ -234,7 +234,7 @@ class IndicadoresServiceTest {
 
     private void criarSolicitacao(
             Integer quantidade,
-            StatusSolicitacao status) {
+            StatusRequisicao status) {
         SolicitacaoSangue solicitacao = SolicitacaoSangue.builder()
                 .nomeHospital("Hospital Indicadores")
                 .tipoSanguineo(TipoSanguineo.O_POSITIVO)

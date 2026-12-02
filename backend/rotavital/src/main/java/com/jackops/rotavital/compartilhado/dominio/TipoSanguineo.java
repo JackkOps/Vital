@@ -19,4 +19,12 @@ public enum TipoSanguineo {
     public String getDescricao() {
         return descricao;
     }
+
+    public static TipoSanguineo deDescricao(String descricao) {
+        throw new UnsupportedOperationException("deDescricao ainda nao implementado");
+    }
+
+    public boolean podeReceberDe(TipoSanguineo doador) {
+        return false;
+    }
 }

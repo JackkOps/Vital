@@ -1,7 +1,6 @@
 package com.jackops.rotavital.estoque.negocio.aplicacao;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 
@@ -114,7 +113,7 @@ public class ValidadeBolsaService {
     private AlertaValidadeResponse paraAlerta(Bolsa bolsa, LocalDate hoje) {
         return new AlertaValidadeResponse(bolsa.getId(), bolsa.getIdentificador(), bolsa.getTipoSanguineo(),
                 bolsa.getTipoComponente(), bolsa.getDataValidade(),
-                ChronoUnit.DAYS.between(hoje, bolsa.getDataValidade()));
+                bolsa.getValidade().diasRestantesEm(hoje));
     }
 
     private BaixaBolsaResponse paraResponse(BaixaBolsa baixa) {

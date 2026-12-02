@@ -74,7 +74,7 @@
         EMERGENCIA: { rotulo: 'Emergência', curto: 'Emerg.', tom: 'pe', icone: 'alerta' }
     };
 
-    // Mesma tabela de AlocacaoBolsaService.isCompativelPorTipoSanguineo: receptor -> doadores aceitos.
+    // Mesma tabela de TipoSanguineo.podeReceberDe (backend): receptor -> doadores aceitos.
     const DOADORES_COMPATIVEIS = {
         O_NEGATIVO: ['O_NEGATIVO'],
         O_POSITIVO: ['O_NEGATIVO', 'O_POSITIVO'],

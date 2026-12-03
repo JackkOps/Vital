@@ -40,29 +40,11 @@ public enum TipoSanguineo {
     }
 
     /**
-     * O receptor (este tipo) pode receber hemácias do doador quando o doador não traz
-     * nenhum antígeno ABO que o receptor não tem e, se o receptor é Rh negativo, o
-     * doador também é Rh negativo.
+     * O receptor (este tipo) pode receber hemácias do doador. A resposta vem da
+     * {@link MatrizCompatibilidadeAboRh}; a ordem das constantes acima é a das
+     * linhas e colunas da matriz e não pode mudar.
      */
     public boolean podeReceberDe(TipoSanguineo doador) {
-        if (doador == null) {
-            return false;
-        }
-        boolean aboCompativel = (!doador.temAntigenoA() || temAntigenoA())
-                && (!doador.temAntigenoB() || temAntigenoB());
-        boolean rhCompativel = rhPositivo() || !doador.rhPositivo();
-        return aboCompativel && rhCompativel;
-    }
-
-    private boolean temAntigenoA() {
-        return descricao.startsWith("A");
-    }
-
-    private boolean temAntigenoB() {
-        return descricao.startsWith("B") || descricao.startsWith("AB");
-    }
-
-    private boolean rhPositivo() {
-        return descricao.endsWith("+");
+        return MatrizCompatibilidadeAboRh.compativel(this, doador);
     }
 }

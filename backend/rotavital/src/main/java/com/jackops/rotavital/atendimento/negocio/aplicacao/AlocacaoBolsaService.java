@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.jackops.rotavital.atendimento.negocio.aplicacao.dto.RespostaAlocacaoBolsa;
+import com.jackops.rotavital.atendimento.negocio.aplicacao.dto.RespostaAlocacaoLote;
 import com.jackops.rotavital.atendimento.negocio.dominio.BolsaCandidata;
 import com.jackops.rotavital.atendimento.negocio.dominio.EstoqueDeBolsas;
 import com.jackops.rotavital.atendimento.negocio.dominio.Requisicao;
@@ -91,6 +92,43 @@ public class AlocacaoBolsaService {
                 requisicao.getAlocacoes().size(),
                 requisicao.getStatus()
         );
+    }
+
+    /**
+     * Aloca de uma vez todas as bolsas que faltam para a requisição: monta o índice
+     * hash uma única vez e retira dele, em ordem FEFO, as compatíveis pela matriz
+     * ABO/Rh. Se não houver bolsas suficientes, aloca as que houver e a requisição
+     * fica EM_ATENDIMENTO; se completar, publica RequisicaoAtendida.
+     */
+    @Transactional
+    public RespostaAlocacaoLote alocarParaCompletar(Long solicitacaoId) {
+        Requisicao requisicao = requisicoes.travarPorId(solicitacaoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Solicitação não encontrada"));
+        requisicao.verificarSePodeReceberBolsa();
+
+        LocalDate validadeMinima = LocalDate.now().plusDays(validadeMinimaDias);
+        List<BolsaCandidata> escolhidas = seletorFefo.escolherVarias(
+                estoque.disponiveis(requisicao.getComponente()), requisicao, validadeMinima, requisicao.faltam());
+
+        LocalDateTime agora = LocalDateTime.now();
+        for (BolsaCandidata bolsa : escolhidas) {
+            requisicao.alocar(bolsa, validadeMinima, agora);
+        }
+        if (!escolhidas.isEmpty()) {
+            requisicoes.salvar(requisicao);
+            requisicao.retirarEventos().forEach(eventos::publishEvent);
+        }
+
+        return new RespostaAlocacaoLote(
+                requisicao.getId(),
+                requisicao.getHospital(),
+                requisicao.getTipoReceptor().getDescricao(),
+                escolhidas.stream()
+                        .map(bolsa -> new RespostaAlocacaoLote.BolsaAlocada(bolsa.bolsaId(),
+                                bolsa.tipoDoador().getDescricao(), bolsa.validade()))
+                        .toList(),
+                requisicao.faltam(),
+                requisicao.getStatus().name());
     }
 
     /**

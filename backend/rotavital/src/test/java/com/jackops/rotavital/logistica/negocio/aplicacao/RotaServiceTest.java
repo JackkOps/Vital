@@ -66,10 +66,11 @@ class RotaServiceTest {
     }
 
     @Test
-    void deveEscolherAOrdemDeVisitaDeMenorTempoTotal() {
+    void deveVisitarPrimeiroOHospitalMaisProximo() {
         RotaResponse rota = rotaService.calcular(pedido(List.of(GETULIO, JAYME), null));
 
-        // Jayme primeiro (10) e depois Getúlio via Restauração (6 + 14): 30 min, contra 41 na ordem inversa.
+        // Vizinho mais próximo: do HEMOPE, Jayme (10) está mais perto que Getúlio (21); de Jayme,
+        // Getúlio via Restauração (6 + 14). Total 30 min, que aqui também é a melhor ordem (a inversa dá 41).
         assertEquals(List.of(HEMOPE, JAYME, RESTAURACAO, GETULIO), ids(rota.caminho()));
         assertEquals(30, rota.tempoTotalMinutos());
         assertEquals(JAYME, rota.entregas().get(0).localId());

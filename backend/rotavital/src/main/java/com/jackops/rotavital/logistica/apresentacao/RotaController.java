@@ -36,7 +36,8 @@ public class RotaController {
     }
 
     /**
-     * Calcula a rota de menor tempo. Respostas:
+     * Calcula a rota: ordem de visita pelo vizinho mais próximo e menor tempo entre
+     * cada parada (Dijkstra). Respostas:
      * 201 - rota calculada (status CONFIRMADA ou AGUARDANDO_CONFIRMACAO, com o alerta de atraso);
      * 400 - sem destino, destinos demais ou janela inválida;
      * 404 - origem, destino ou solicitação inexistente;

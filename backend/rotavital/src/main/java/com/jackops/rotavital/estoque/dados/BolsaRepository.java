@@ -29,10 +29,13 @@ public interface BolsaRepository extends JpaRepository<Bolsa, Long> {
 
     /**
      * Busca as bolsas candidatas travando as linhas até o fim da transação, para que
-     * duas alocações simultâneas não escolham a mesma bolsa.
+     * duas alocações simultâneas não escolham a mesma bolsa. Vêm da que vence por
+     * último para a que vence primeiro: assim cada inserção na lista FEFO do
+     * Atendimento cai no início da lista, em tempo constante.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select b from Bolsa b where b.status = :status and b.tipoComponente = :tipoComponente")
+    @Query("select b from Bolsa b where b.status = :status and b.tipoComponente = :tipoComponente"
+            + " order by b.dataValidade desc, b.id desc")
     List<Bolsa> travarPorStatusEComponente(@Param("status") StatusBolsa status,
                                            @Param("tipoComponente") TipoComponente tipoComponente);
 }

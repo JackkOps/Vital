@@ -454,7 +454,8 @@ O [`ci.yml`](.github/workflows/ci.yml) roda testes unitários, de integração e
 |   |-- rota-vital-historias-usuario.md
 |   |-- rota-vital-topologia.md
 |   |-- story-map-e2.md
-|   `-- traducao-c-java.md
+|   |-- traducao-c-java.md
+|   `-- traducao-c-java-u2.md
 |-- estruturas-c/
 |   |-- bolsa.h
 |   |-- lista_estoque.h
@@ -467,13 +468,22 @@ O [`ci.yml`](.github/workflows/ci.yml) roda testes unitários, de integração e
 |   |-- heap_minimo.c
 |   |-- grafo.h
 |   |-- grafo.c
+|   |-- compatibilidade.h
+|   |-- compatibilidade.c
+|   |-- lista_fefo.h
+|   |-- lista_fefo.c
+|   |-- indice_estoque.h
+|   |-- indice_estoque.c
+|   |-- roteirizacao.h
+|   |-- roteirizacao.c
 |   |-- testes.c
 |   `-- Makefile
 |-- frontend/
 |-- scripts/
 |   |-- smoke-test.sh
 |   |-- verificar-citacoes.ps1
-|   `-- citacoes-c-java.json
+|   |-- citacoes-c-java.json
+|   `-- citacoes-c-java-u2.json
 |-- .env.example
 |-- .gitignore
 |-- specs/
@@ -527,6 +537,27 @@ Funcionalidades de etapas futuras foram isoladas na branch [`unidade-2`](https:/
 | Grafo (lista de adjacência) | Rede de distribuição e caminho mínimo (Dijkstra) | `estruturas-c/grafo.c` | `Grafo.java` |
 
 A tradução comentada está em [docs/traducao-c-java.md](docs/traducao-c-java.md).
+
+## Entrega do Projeto Integrador — Unidade 2
+
+Os quatro algoritmos que dão inteligência ao Rota Vital, implementados em C (com `malloc`/`free` e ponteiros) e reimplementados em Java, integrados entre si e com a aplicação Spring Boot. A tradução comentada, com a complexidade de cada algoritmo justificada pela implementação, está em [docs/traducao-c-java-u2.md](docs/traducao-c-java-u2.md).
+
+| Algoritmo | O que resolve | C | Java | Complexidade |
+|---|---|---|---|---|
+| Compatibilidade ABO/Rh por matriz | Quais tipos doadores servem para o receptor | `estruturas-c/compatibilidade.c` | `MatrizCompatibilidadeAboRh.java` (usada por `TipoSanguineo.podeReceberDe`) | O(1) por consulta |
+| Priorização FEFO por inserção ordenada | A bolsa que vence primeiro sai primeiro | `estruturas-c/lista_fefo.c` | `ListaFefo.java` | inserir O(1) a O(m); consultar O(p + 1) |
+| Índice de estoque por hash | Achar as bolsas de um tipo e componente sem varrer o estoque | `estruturas-c/indice_estoque.c` | `IndiceEstoque.java` | buscar O(1) em média; alocar O(d + p) |
+| Roteirização pelo vizinho mais próximo | Ordem de visita aos hospitais | `estruturas-c/roteirizacao.c` | `Roteirizador.java` | O(k·(V + E) log V + k²) |
+
+**Integração:** `POST /api/despachos` recebe uma ou mais solicitações e, numa única transação, aloca para cada uma as bolsas que faltam (a matriz diz quais tipos servem, o índice hash leva às listas desses tipos e a lista FEFO entrega a que vence primeiro) e calcula uma rota, pelo vizinho mais próximo, até os hospitais que receberam bolsas.
+
+```bash
+curl -X POST http://localhost:8080/api/despachos   -H "Content-Type: application/json"   -d '{"solicitacaoIds": [1]}'
+```
+
+Sem `origemId`, a rota sai do hemocentro da rede. As respostas são 201 (bolsas alocadas e rota calculada), 202 (nenhuma bolsa compatível, `rota = null`), 409 (solicitação cancelada ou já completa) e 422 (sem caminho até algum hospital; nada fica alocado).
+
+**Testes:** em C, `testes.c` cobre a matriz inteira (64 pares, com casos nomeados de compatibilidade e incompatibilidade por ABO e por Rh), a inserção ordenada, o hash com redimensionamento, a alocação integrada e a roteirização, incluindo um caso em que a heurística gulosa não acha a melhor ordem; `make valgrind` não aponta vazamento. Em Java, `MatrizCompatibilidadeAboRhTest`, `ListaFefoTest`, `IndiceEstoqueTest` e `RoteirizadorTest` repetem os casos do C, e `DespachoServiceTest` e `DespachoControllerTest` cobrem o fluxo completo na rede da migration V4.
 
 ## Como Compilar e Testar o C
 
@@ -808,7 +839,7 @@ Com esta entrega, as 7 histórias de usuário do projeto estão implementadas no
 > **História 3 - Cálculo de rota de distribuição**
 >
 > Como operador de logística, quero visualizar a rota mais eficiente para entregar hemocomponentes a um ou mais hospitais, para garantir entrega dentro da janela de tempo permitida.
-> **Critérios entregues:** rede de distribuição modelada como grafo (hemocentro e hospitais como vértices, trechos com tempo e distância como arestas), em lista de adjacência, com versão em C e em Java; caminho mínimo por Dijkstra com heap de mínimo, usando o tempo de viagem como peso; rota para até 8 hospitais, escolhendo a ordem de visita de menor tempo total; destinos informados diretamente ou a partir das solicitações; alerta "Não há rota disponível" quando o grafo não liga a origem ao destino; rota que passa da janela da cadeia fria (padrão de 120 min) fica `AGUARDANDO_CONFIRMACAO`, com alerta de risco de atraso, e só segue com confirmação manual do operador.
+> **Critérios entregues:** rede de distribuição modelada como grafo (hemocentro e hospitais como vértices, trechos com tempo e distância como arestas), em lista de adjacência, com versão em C e em Java; caminho mínimo por Dijkstra com heap de mínimo, usando o tempo de viagem como peso; rota para até 8 hospitais, escolhendo a ordem de visita de menor tempo total (na Unidade 2 do PI, a ordem passou a ser escolhida pelo vizinho mais próximo; ver [docs/traducao-c-java-u2.md](docs/traducao-c-java-u2.md)); destinos informados diretamente ou a partir das solicitações; alerta "Não há rota disponível" quando o grafo não liga a origem ao destino; rota que passa da janela da cadeia fria (padrão de 120 min) fica `AGUARDANDO_CONFIRMACAO`, com alerta de risco de atraso, e só segue com confirmação manual do operador.
 
 > **História 4 - Solicitação hospitalar de hemocomponentes — conclusão**
 >

@@ -23,6 +23,7 @@ import com.jackops.rotavital.logistica.negocio.aplicacao.dto.RedeDistribuicaoRes
 import com.jackops.rotavital.logistica.negocio.aplicacao.dto.RotaResponse;
 import com.jackops.rotavital.logistica.negocio.aplicacao.dto.TrechoResponse;
 import com.jackops.rotavital.logistica.negocio.dominio.Grafo;
+import com.jackops.rotavital.logistica.negocio.dominio.Roteirizador;
 import com.jackops.rotavital.infraestrutura.historico.PilhaHistorico;
 import com.jackops.rotavital.compartilhado.dominio.RecursoNaoEncontradoException;
 import com.jackops.rotavital.compartilhado.dominio.RegraDeNegocioException;
@@ -39,9 +40,9 @@ import com.jackops.rotavital.logistica.dados.TrechoRepository;
 import io.micrometer.core.annotation.Timed;
 
 /**
- * História 3 - Cálculo de rota de distribuição. Monta o grafo da rede, usa o
- * Dijkstra para o menor tempo entre cada par de locais e escolhe a ordem de
- * visita aos hospitais de menor tempo total, checando a janela da cadeia fria.
+ * História 3 - Cálculo de rota de distribuição. Monta o grafo da rede e decide a
+ * ordem de visita aos hospitais pelo vizinho mais próximo ({@link Roteirizador}),
+ * que usa o Dijkstra a partir de cada parada, checando a janela da cadeia fria.
  */
 @Service
 public class RotaService {
@@ -82,7 +83,7 @@ public class RotaService {
 
     @Transactional
     @Timed(value = "rotavital.rotas.calculo",
-           description = "Duracao do calculo de rota otimizada (Dijkstra sobre o grafo da rede)")
+           description = "Duracao do calculo de rota (vizinho mais proximo com Dijkstra sobre o grafo da rede)")
     public RotaResponse calcular(CalculoRotaRequest request) {
         LocalRede origem = localRepository.findById(request.origemId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Local de origem não encontrado"));
@@ -101,7 +102,7 @@ public class RotaService {
         int verticeOrigem = rede.indice(origem.getId());
         int[] verticesDestino = destinos.stream().mapToInt(local -> rede.indice(local.getId())).toArray();
 
-        // Dijkstra a partir da origem e de cada destino: menor tempo entre todos os pares que importam.
+        // Grafo não direcionado: o que a origem alcança, os destinos alcançam entre si.
         Grafo.CaminhosMinimos daOrigem = rede.grafo().menoresCaminhos(verticeOrigem);
         for (LocalRede destino : destinos) {
             if (!daOrigem.alcancavel(rede.indice(destino.getId()))) {
@@ -109,33 +110,27 @@ public class RotaService {
                         "Não há rota disponível de " + origem.getNome() + " até " + destino.getNome());
             }
         }
-        Grafo.CaminhosMinimos[] dosDestinos = new Grafo.CaminhosMinimos[verticesDestino.length];
-        for (int i = 0; i < verticesDestino.length; i++) {
-            dosDestinos[i] = rede.grafo().menoresCaminhos(verticesDestino[i]);
+
+        Roteirizador.Roteiro roteiro = Roteirizador.vizinhoMaisProximo(rede.grafo(), verticeOrigem, verticesDestino);
+        if (roteiro == null) {
+            throw new ResponseStatusException(SEM_ROTA, "Não há rota disponível para todos os destinos");
         }
 
-        OrdemDeVisita escolhida = escolherOrdem(daOrigem, dosDestinos, verticesDestino, janela);
-
-        List<Integer> caminho = new ArrayList<>();
         List<String> entregas = new ArrayList<>();
-        Grafo.CaminhosMinimos trechoAtual = daOrigem;
-        for (int i = 0; i < escolhida.ordem().length; i++) {
-            int indiceDestino = escolhida.ordem()[i];
-            int[] segmento = trechoAtual.caminhoAte(verticesDestino[indiceDestino]);
-            for (int passo = caminho.isEmpty() ? 0 : 1; passo < segmento.length; passo++) {
-                caminho.add(segmento[passo]);
-            }
-            entregas.add(destinos.get(indiceDestino).getId() + "@" + escolhida.chegadas()[i]);
-            trechoAtual = dosDestinos[indiceDestino];
+        boolean cumpreJanela = true;
+        for (int i = 0; i < roteiro.ordem().length; i++) {
+            entregas.add(destinos.get(roteiro.ordem()[i]).getId() + "@" + roteiro.chegadas()[i]);
+            cumpreJanela &= roteiro.chegadas()[i] <= janela;
         }
 
-        StatusRota status = escolhida.cumpreJanela() ? StatusRota.CONFIRMADA : StatusRota.AGUARDANDO_CONFIRMACAO;
+        StatusRota status = cumpreJanela ? StatusRota.CONFIRMADA : StatusRota.AGUARDANDO_CONFIRMACAO;
         Rota rota = rotaRepository.save(new Rota(
                 origem,
-                caminho.stream().map(v -> String.valueOf(rede.ids()[v])).collect(Collectors.joining(",")),
+                Arrays.stream(roteiro.caminho()).mapToObj(v -> String.valueOf(rede.ids()[v]))
+                        .collect(Collectors.joining(",")),
                 String.join(",", entregas),
-                (int) escolhida.tempoTotal(),
-                arredondar(escolhida.distanciaTotal()),
+                (int) roteiro.tempoTotal(),
+                arredondar(roteiro.distanciaTotal()),
                 janela,
                 status));
         pilhaHistorico.empilhar("Cálculo de rota " + rota.getId());
@@ -216,58 +211,6 @@ public class RotaService {
         return new RedeEmGrafo(grafo, ids, indices);
     }
 
-    /**
-     * Testa todas as ordens de visita (permutações) e fica com a de menor tempo
-     * total; empate de tempo, menor distância. Como a janela é a mesma para todas
-     * as entregas e a última chegada é o tempo total, essa ordem cumpre a janela
-     * sempre que alguma outra cumprir.
-     */
-    static OrdemDeVisita escolherOrdem(Grafo.CaminhosMinimos daOrigem, Grafo.CaminhosMinimos[] dosDestinos,
-            int[] verticesDestino, int janela) {
-        OrdemDeVisita[] melhor = new OrdemDeVisita[1];
-        int[] ordem = new int[verticesDestino.length];
-        boolean[] usado = new boolean[verticesDestino.length];
-        permutar(0, ordem, usado, daOrigem, dosDestinos, verticesDestino, janela, melhor);
-        return melhor[0];
-    }
-
-    private static void permutar(int posicao, int[] ordem, boolean[] usado, Grafo.CaminhosMinimos daOrigem,
-            Grafo.CaminhosMinimos[] dosDestinos, int[] verticesDestino, int janela, OrdemDeVisita[] melhor) {
-        if (posicao == ordem.length) {
-            OrdemDeVisita candidata = avaliar(ordem.clone(), daOrigem, dosDestinos, verticesDestino, janela);
-            if (candidata.melhorQue(melhor[0])) {
-                melhor[0] = candidata;
-            }
-            return;
-        }
-        for (int i = 0; i < ordem.length; i++) {
-            if (!usado[i]) {
-                usado[i] = true;
-                ordem[posicao] = i;
-                permutar(posicao + 1, ordem, usado, daOrigem, dosDestinos, verticesDestino, janela, melhor);
-                usado[i] = false;
-            }
-        }
-    }
-
-    private static OrdemDeVisita avaliar(int[] ordem, Grafo.CaminhosMinimos daOrigem,
-            Grafo.CaminhosMinimos[] dosDestinos, int[] verticesDestino, int janela) {
-        long tempo = 0;
-        double distancia = 0;
-        long[] chegadas = new long[ordem.length];
-        boolean cumpre = true;
-        Grafo.CaminhosMinimos atual = daOrigem;
-        for (int i = 0; i < ordem.length; i++) {
-            int vertice = verticesDestino[ordem[i]];
-            tempo += atual.tempos()[vertice];
-            distancia += atual.distancias()[vertice];
-            chegadas[i] = tempo;
-            cumpre &= tempo <= janela;
-            atual = dosDestinos[ordem[i]];
-        }
-        return new OrdemDeVisita(ordem, chegadas, tempo, distancia, cumpre);
-    }
-
     private RotaResponse paraResponse(Rota rota) {
         Map<Long, LocalRede> locais = localRepository.findAll().stream()
                 .collect(Collectors.toMap(LocalRede::getId, local -> local));
@@ -317,13 +260,6 @@ public class RotaService {
     private record RedeEmGrafo(Grafo grafo, long[] ids, Map<Long, Integer> indices) {
         int indice(Long id) {
             return indices.get(id);
-        }
-    }
-
-    record OrdemDeVisita(int[] ordem, long[] chegadas, long tempoTotal, double distanciaTotal, boolean cumpreJanela) {
-        boolean melhorQue(OrdemDeVisita outra) {
-            return outra == null || tempoTotal < outra.tempoTotal()
-                    || (tempoTotal == outra.tempoTotal() && distanciaTotal < outra.distanciaTotal());
         }
     }
 }
